@@ -1,6 +1,6 @@
 package com.pokebase.api.common.web
 
-import com.pokebase.api.common.error.ErrorCode
+import com.pokebase.api.common.error.code.ErrorCode
 import org.springframework.data.domain.Page
 import org.springframework.data.web.PagedModel
 

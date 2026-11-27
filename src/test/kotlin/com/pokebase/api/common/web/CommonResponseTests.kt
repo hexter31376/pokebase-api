@@ -1,7 +1,7 @@
 package com.pokebase.api.common.web
 
-import com.pokebase.api.common.error.CommonErrorCode
-import com.pokebase.api.common.error.ServerErrorCode
+import com.pokebase.api.common.error.code.CommonErrorCode
+import com.pokebase.api.common.error.code.ServerErrorCode
 import org.junit.jupiter.api.Test
 import tools.jackson.databind.json.JsonMapper
 import tools.jackson.module.kotlin.kotlinModule
