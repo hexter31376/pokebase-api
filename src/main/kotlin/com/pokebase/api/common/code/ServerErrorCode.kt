@@ -1,4 +1,4 @@
-package com.pokebase.api.common.error.code
+package com.pokebase.api.common.code
 
 import org.springframework.http.HttpStatus
 
