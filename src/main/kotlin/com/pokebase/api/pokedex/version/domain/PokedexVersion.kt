@@ -42,7 +42,16 @@ class PokedexVersion(
     init {
         require(SlugFormat.matches(code)) { "버전 코드는 소문자와 숫자를 하이픈으로 이은 형식이어야 합니다: $code" }
         require(!code.startsWith("0") || code.any { !it.isDigit() }) { "세대 번호는 0으로 시작할 수 없습니다: $code" }
-        require(name.isNotBlank()) { "버전 이름은 비어 있을 수 없습니다." }
+        requireValidName(name)
         require(parentId != id) { "자기 자신을 부모 버전으로 지정할 수 없습니다." }
+    }
+
+    fun rename(name: String) {
+        requireValidName(name)
+        this.name = name
+    }
+
+    private fun requireValidName(name: String) {
+        require(name.isNotBlank()) { "버전 이름은 비어 있을 수 없습니다." }
     }
 }

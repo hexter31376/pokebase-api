@@ -34,7 +34,7 @@ class JpaVersionAbsenceRepository(
 
     @Transactional
     override fun mark(kind: VersionAbsence.Kind, entryKey: UUID, versionId: UUID) {
-        inheritance.requireExists(versionId)
+        inheritance.lockForChange(versionId)
         if (!exists(kind, entryKey, versionId)) {
             entityManager.persist(VersionAbsence(kind, entryKey, versionId))
         }
@@ -42,7 +42,7 @@ class JpaVersionAbsenceRepository(
 
     @Transactional
     override fun markAll(kind: VersionAbsence.Kind, entryKeys: Set<UUID>, versionId: UUID) {
-        inheritance.requireExists(versionId)
+        inheritance.lockForChange(versionId)
         (entryKeys - findAllKeys(kind, versionId)).forEach {
             entityManager.persist(VersionAbsence(kind, it, versionId))
         }
@@ -50,14 +50,17 @@ class JpaVersionAbsenceRepository(
 
     @Transactional
     override fun clear(kind: VersionAbsence.Kind, entryKey: UUID, versionId: UUID) {
+        inheritance.lockForChange(versionId)
         find(kind, entryKey, versionId)?.let(entityManager::remove)
     }
 
     @Transactional
-    override fun clearAll(kind: VersionAbsence.Kind, entryKeys: Set<UUID>, versionId: UUID) =
+    override fun clearAll(kind: VersionAbsence.Kind, entryKeys: Set<UUID>, versionId: UUID) {
+        inheritance.lockForChange(versionId)
         findAll(kind, versionId)
             .filter { it.entryKey in entryKeys }
             .forEach(entityManager::remove)
+    }
 
     private fun findAll(kind: VersionAbsence.Kind, versionId: UUID): List<VersionAbsence> =
         entityManager.createQuery(

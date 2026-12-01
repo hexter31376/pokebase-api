@@ -19,7 +19,9 @@ class VersionInheritance(private val versions: PokedexVersionRepository) {
         return lineage.toList()
     }
 
-    fun requireExists(versionId: UUID) {
+    // 같은 버전의 정의와 없음 표시가 동시에 저장되지 않도록, 확인하거나 저장하기 전에 호출한다.
+    fun lockForChange(versionId: UUID) {
+        requireNotNull(versions.lock(versionId)) { "존재하지 않는 버전입니다: $versionId" }
         lineageFrom(versionId)
     }
 

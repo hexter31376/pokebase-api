@@ -48,7 +48,7 @@ class TranslationContractTests {
         assertDescribed(::AbilityTranslation, ::ability)
     }
 
-    private fun <T : Translation> assertTranslated(
+    private fun <T : Translation<T>> assertTranslated(
         translation: (String, String) -> T,
         owner: (List<T>) -> Translated<T>,
     ) {
@@ -83,7 +83,7 @@ class TranslationContractTests {
     private fun <T> assertDescribed(
         translation: (String, String, String?) -> T,
         owner: (List<T>) -> Described<T>,
-    ) where T : Translation, T : Describable {
+    ) where T : Translation<T>, T : Describable {
         assertFailsWith<IllegalArgumentException> { translation("en", "Name", " ") }
 
         val entity = owner(listOf(translation("en", "Name", "Before")))
