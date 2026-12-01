@@ -8,6 +8,7 @@ import com.pokebase.api.pokedex.pokemon.domain.PokemonRepository
 import com.pokebase.api.pokedex.pokemon.domain.values.BaseStats
 import com.pokebase.api.pokedex.pokemon.domain.values.FormeCategory
 import com.pokebase.api.pokedex.pokemon.domain.values.NationalDexNumber
+import com.pokebase.api.pokedex.pokemon.domain.values.PokemonDimensions
 import com.pokebase.api.pokedex.reference.domain.Type
 import com.pokebase.api.pokedex.reference.domain.TypeRepository
 import com.pokebase.api.pokedex.reference.domain.TypeTranslation
@@ -57,6 +58,21 @@ class JpaPokemonRepositoryTests @Autowired constructor(
         assertEquals(2L, entityManager.createQuery(
             "select count(p) from Pokemon p where p.pokemonKey = :key", Long::class.javaObjectType,
         ).setParameter("key", key).singleResult)
+    }
+
+    @Test
+    fun `reads unknown dimensions after reloading`() {
+        val latest = saveRootVersion()
+        val unknown = repository.save(pokemon(UUID.randomUUID(), latest.id).definedWith(typeKey))
+        val partial = repository.save(
+            pokemon(UUID.randomUUID(), latest.id, dimensions = PokemonDimensions(heightMeters = 1.7))
+                .definedWith(typeKey),
+        )
+        entityManager.flush()
+        entityManager.clear()
+
+        assertEquals(PokemonDimensions(), repository.findById(unknown.id)?.dimensions)
+        assertEquals(PokemonDimensions(heightMeters = 1.7), repository.findById(partial.id)?.dimensions)
     }
 
     @Test
@@ -143,7 +159,12 @@ class JpaPokemonRepositoryTests @Autowired constructor(
         types.save(Type(typeKey, it.id, listOf(TypeTranslation("en", "Fire"))))
     }
 
-    private fun pokemon(key: UUID, versionId: UUID, speed: Int = 100) = Pokemon(
+    private fun pokemon(
+        key: UUID,
+        versionId: UUID,
+        speed: Int = 100,
+        dimensions: PokemonDimensions = PokemonDimensions(),
+    ) = Pokemon(
         pokemonKey = key,
         versionId = versionId,
         nationalDexNumber = NationalDexNumber(6),
@@ -154,5 +175,6 @@ class JpaPokemonRepositoryTests @Autowired constructor(
             PokemonTranslation("ja", "リザードン"),
         ),
         formeCategory = FormeCategory.BASE,
+        dimensions = dimensions,
     )
 }

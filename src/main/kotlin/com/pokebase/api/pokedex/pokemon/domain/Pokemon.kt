@@ -77,9 +77,11 @@ class Pokemon(
         protected set
 
     // 포켓몬의 키와 몸무게
+    val dimensions: PokemonDimensions get() = storedDimensions ?: PokemonDimensions()
+
+    // 키와 몸무게가 모두 없으면 JPA는 값 객체 자체를 null로 복원한다.
     @field:Embedded
-    var dimensions: PokemonDimensions = dimensions
-        protected set
+    private var storedDimensions: PokemonDimensions? = dimensions
 
     // 포켓몬 도감에서 사용하는 색상 분류
     @field:Enumerated(EnumType.STRING)
