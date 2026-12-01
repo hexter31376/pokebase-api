@@ -3,6 +3,7 @@ package com.pokebase.api.pokedex.pokemon.infrastructure
 import com.pokebase.api.JpaIntegrationTest
 import com.pokebase.api.pokedex.pokemon.definedWith
 import com.pokebase.api.pokedex.pokemon.domain.Evolution
+import com.pokebase.api.pokedex.pokemon.domain.EvolutionDefinition
 import com.pokebase.api.pokedex.pokemon.domain.EvolutionRepository
 import com.pokebase.api.pokedex.pokemon.domain.Pokemon
 import com.pokebase.api.pokedex.pokemon.domain.PokemonRepository
@@ -23,6 +24,7 @@ import java.util.UUID
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
+import kotlin.test.assertNotNull
 import kotlin.test.assertTrue
 
 @JpaIntegrationTest
@@ -60,7 +62,7 @@ class JpaEvolutionRepositoryTests @Autowired constructor(
     @Test
     fun `nearest version replaces all inherited evolutions`() {
         saveBaseline()
-        evolutions.save(Evolution(from, first, child.id, Evolution.Method.LEVEL, level = 30))
+        define(child.id, Evolution(from, first, child.id, Evolution.Method.LEVEL, level = 30))
         flushAndClear()
 
         assertEquals(listOf(first), evolutions.findFrom(from, grandchild.id).map { it.toPokemonKey })
@@ -86,7 +88,7 @@ class JpaEvolutionRepositoryTests @Autowired constructor(
     @Test
     fun `hides evolutions when their source is marked absent afterwards`() {
         saveBaseline()
-        evolutions.save(Evolution(from, first, child.id, Evolution.Method.LEVEL, level = 30))
+        define(child.id, Evolution(from, first, child.id, Evolution.Method.LEVEL, level = 30))
         pokemons.markAbsent(from, child.id)
         flushAndClear()
 
@@ -99,13 +101,21 @@ class JpaEvolutionRepositoryTests @Autowired constructor(
         pokemons.markAbsent(second, child.id)
 
         assertFailsWith<InvalidDataAccessApiUsageException> {
-            evolutions.save(Evolution(from, second, child.id, Evolution.Method.TRADE))
+            define(child.id, Evolution(from, second, child.id, Evolution.Method.TRADE))
         }
         assertFailsWith<InvalidDataAccessApiUsageException> {
-            evolutions.save(Evolution(UUID.randomUUID(), first, latest.id, Evolution.Method.TRADE))
+            val unknown = UUID.randomUUID()
+            evolutions.save(
+                EvolutionDefinition(
+                    unknown,
+                    latest.id,
+                    listOf(Evolution(unknown, first, latest.id, Evolution.Method.TRADE)),
+                ),
+            )
         }
         assertFailsWith<InvalidDataAccessApiUsageException> {
-            evolutions.save(Evolution(from, first, UUID.randomUUID(), Evolution.Method.TRADE))
+            val unknown = UUID.randomUUID()
+            define(unknown, Evolution(from, first, unknown, Evolution.Method.TRADE))
         }
         assertFailsWith<InvalidDataAccessApiUsageException> { evolutions.findFrom(from, UUID.randomUUID()) }
     }
@@ -113,27 +123,96 @@ class JpaEvolutionRepositoryTests @Autowired constructor(
     @Test
     fun `keeps several conditions for one target but rejects identical evolutions`() {
         saveBaseline()
-        fun byBeauty(id: UUID = UUID.randomUUID()) =
-            Evolution(from, first, child.id, Evolution.Method.LEVEL_EXTRA, condition = "아름다움", id = id)
-        val saved = evolutions.save(byBeauty())
-        evolutions.save(Evolution(from, first, child.id, Evolution.Method.TRADE))
+        fun byBeauty() = Evolution(from, first, child.id, Evolution.Method.LEVEL_EXTRA, condition = "아름다움")
+        fun byTrade(id: UUID = UUID.randomUUID()) = Evolution(from, first, child.id, Evolution.Method.TRADE, id = id)
+        define(child.id, byBeauty(), byTrade())
         flushAndClear()
 
         assertEquals(2, evolutions.findFrom(from, child.id).size)
-        assertFailsWith<InvalidDataAccessApiUsageException> { evolutions.save(byBeauty()) }
-        assertFailsWith<InvalidDataAccessApiUsageException> {
-            evolutions.save(Evolution(from, first, child.id, Evolution.Method.TRADE))
+        assertFailsWith<IllegalArgumentException> { EvolutionDefinition(from, child.id, listOf(byTrade(), byTrade())) }
+        val sharedId = UUID.randomUUID()
+        assertFailsWith<IllegalArgumentException> {
+            EvolutionDefinition(
+                from,
+                child.id,
+                listOf(byTrade(sharedId), Evolution(from, second, child.id, Evolution.Method.TRADE, id = sharedId)),
+            )
         }
-        evolutions.save(byBeauty(saved.id))
+    }
+
+    @Test
+    fun `replaces the whole set and keeps unchanged rows`() {
+        saveBaseline()
+        fun toFirst() = Evolution(from, first, child.id, Evolution.Method.LEVEL, level = 30)
+        val kept = define(child.id, toFirst(), Evolution(from, second, child.id, Evolution.Method.TRADE))
+            .single { it.toPokemonKey == first }
         flushAndClear()
-        assertEquals(2, evolutions.findFrom(from, child.id).size)
+
+        define(child.id, toFirst(), Evolution(from, second, child.id, Evolution.Method.LEVEL, level = 40))
+        flushAndClear()
+
+        val found = evolutions.findFrom(from, child.id)
+        assertEquals(kept.id, found.single { it.toPokemonKey == first }.id)
+        assertEquals(40, found.single { it.toPokemonKey == second }.level)
+        assertEquals(2, found.size)
+        assertEquals(20, evolutions.findFrom(from, latest.id).single { it.toPokemonKey == first }.level)
+    }
+
+    @Test
+    fun `an empty set stops inheritance without hiding the pokemon`() {
+        saveBaseline()
+        define(child.id)
+        flushAndClear()
+
+        assertTrue(evolutions.findFrom(from, child.id).isEmpty())
+        assertTrue(evolutions.findFrom(from, grandchild.id).isEmpty())
+        assertEquals(2, evolutions.findFrom(from, latest.id).size)
+        assertNotNull(pokemons.findInVersion(from, child.id))
+        assertNotNull(pokemons.findInVersion(first, child.id))
+
+        define(grandchild.id, Evolution(from, first, grandchild.id, Evolution.Method.TRADE))
+        define(grandchild.id)
+        flushAndClear()
+        assertTrue(evolutions.findFrom(from, grandchild.id).isEmpty())
+    }
+
+    @Test
+    fun `rejects evolutions of another source or version and ids used elsewhere`() {
+        saveBaseline()
+        val stored = evolutions.findFrom(from, latest.id).single { it.toPokemonKey == first }
+
+        assertFailsWith<IllegalArgumentException> { EvolutionDefinition(from, child.id, listOf(stored)) }
+        assertFailsWith<IllegalArgumentException> { EvolutionDefinition(second, latest.id, listOf(stored)) }
+        assertFailsWith<InvalidDataAccessApiUsageException> {
+            define(child.id, Evolution(from, first, child.id, Evolution.Method.LEVEL, level = 30, id = stored.id))
+        }
+        entityManager.clear()
+        assertEquals(20, evolutions.findFrom(from, latest.id).single { it.toPokemonKey == first }.level)
+    }
+
+    @Test
+    fun `does not expose evolutions hidden by an absent source after it is restored`() {
+        saveBaseline()
+        define(child.id, Evolution(from, first, child.id, Evolution.Method.LEVEL, level = 30))
+        pokemons.markAbsent(from, child.id)
+        pokemons.save(pokemon(from, grandchild.id).definedWith(typeKey))
+        flushAndClear()
+
+        assertTrue(evolutions.findFrom(from, child.id).isEmpty())
+        assertTrue(evolutions.findFrom(from, grandchild.id).isEmpty())
     }
 
     private fun saveBaseline() {
         listOf(from, first, second).forEach { pokemons.save(pokemon(it, latest.id).definedWith(typeKey)) }
-        evolutions.save(Evolution(from, first, latest.id, Evolution.Method.LEVEL, level = 20))
-        evolutions.save(Evolution(from, second, latest.id, Evolution.Method.TRADE))
+        define(
+            latest.id,
+            Evolution(from, first, latest.id, Evolution.Method.LEVEL, level = 20),
+            Evolution(from, second, latest.id, Evolution.Method.TRADE),
+        )
     }
+
+    private fun define(versionId: UUID, vararg definitions: Evolution) =
+        evolutions.save(EvolutionDefinition(from, versionId, definitions.toList()))
 
     private fun flushAndClear() {
         entityManager.flush()
