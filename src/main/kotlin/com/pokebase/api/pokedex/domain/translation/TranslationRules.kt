@@ -25,36 +25,35 @@ internal object TranslationRules {
     fun idOf(ownerId: UUID, locale: String): UUID =
         UUID.nameUUIDFromBytes("$ownerId:$locale".toByteArray())
 
-    // 호출자의 컬렉션과 분리된 사본을 반환한다.
-    fun <T : Translation> validEntries(ownerId: UUID, translations: List<T>): MutableList<T> {
+    // 호출자의 컬렉션·번역 객체와 분리된 사본을 반환한다.
+    fun <T : Translation<T>> validEntries(ownerId: UUID, translations: List<T>): MutableList<T> {
         require(translations.any { it.locale == REQUIRED_LOCALE }) { "영어 이름은 필수입니다." }
         require(translations.map { it.locale }.distinct().size == translations.size) {
             "같은 언어의 번역은 중복될 수 없습니다."
         }
-        return translations.onEach { it.assignTo(ownerId) }.toMutableList()
+        return translations.mapTo(mutableListOf()) { it.copyFor(ownerId) }
     }
 
     // JPA는 삭제보다 추가를 먼저 실행하므로, 방금 삭제한 언어는 새 행 대신 기존 번역을 되살린다.
-    fun <T : Translation> add(ownerId: UUID, entries: MutableList<T>, removed: List<T>, translation: T) {
+    fun <T : Translation<T>> add(ownerId: UUID, entries: MutableList<T>, removed: List<T>, translation: T) {
         require(entries.findIn(translation.locale) == null) { "같은 언어의 번역은 중복될 수 없습니다." }
         val restored = removed.findIn(translation.locale)
         if (restored == null) {
-            translation.assignTo(ownerId)
-            entries.add(translation)
+            entries.add(translation.copyFor(ownerId))
         } else {
             overwrite(restored, translation)
             entries.add(restored)
         }
     }
 
-    fun <T : Translation> remove(entries: MutableList<T>, locale: String): List<T> {
+    fun <T : Translation<T>> remove(entries: MutableList<T>, locale: String): List<T> {
         require(locale != REQUIRED_LOCALE) { "영어 이름은 필수입니다." }
         val removed = entries.filter { it.locale == locale }
         entries.removeAll(removed)
         return removed
     }
 
-    private fun overwrite(target: Translation, source: Translation) {
+    private fun overwrite(target: Translation<*>, source: Translation<*>) {
         target.rename(source.name)
         if (target is Describable && source is Describable) {
             target.changeDescription(source.description)
@@ -62,7 +61,7 @@ internal object TranslationRules {
     }
 }
 
-internal fun <T : Translation> List<T>.findIn(locale: String): T? = firstOrNull { it.locale == locale }
+internal fun <T : Translation<*>> List<T>.findIn(locale: String): T? = firstOrNull { it.locale == locale }
 
-internal fun <T : Translation> List<T>.requireIn(locale: String): T =
+internal fun <T : Translation<*>> List<T>.requireIn(locale: String): T =
     requireNotNull(findIn(locale)) { "등록되지 않은 번역 언어입니다: $locale" }

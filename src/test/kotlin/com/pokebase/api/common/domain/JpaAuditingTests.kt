@@ -78,17 +78,17 @@ class JpaAuditingTests @Autowired constructor(
         assertFailsWith<IllegalArgumentException> { loaded.removeTranslation("en") }
         assertFailsWith<IllegalArgumentException> { loaded.addTranslation(TypeTranslation("en", "Duplicate")) }
         loaded.removeTranslation("ko")
-        val japanese = TypeTranslation("ja", "ほのお")
-        loaded.addTranslation(japanese)
+        loaded.addTranslation(TypeTranslation("ja", "ほのお"))
+        val japaneseId = loaded.translations.first { it.locale == "ja" }.id
         entityManager.flush()
         entityManager.clear()
         assertNull(entityManager.find(TypeTranslation::class.java, koreanId))
-        assertNotNull(entityManager.find(TypeTranslation::class.java, japanese.id))
+        assertNotNull(entityManager.find(TypeTranslation::class.java, japaneseId))
         entityManager.remove(entityManager.find(Type::class.java, type.id))
         entityManager.flush()
         entityManager.clear()
         assertNull(entityManager.find(TypeTranslation::class.java, englishId))
-        assertNull(entityManager.find(TypeTranslation::class.java, japanese.id))
+        assertNull(entityManager.find(TypeTranslation::class.java, japaneseId))
     }
 
     class TestClock : Clock() {
