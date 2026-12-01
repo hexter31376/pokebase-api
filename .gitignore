@@ -37,3 +37,8 @@ out/
 
 ### Kotlin ###
 .kotlin
+
+### Local environment ###
+.env
+.env.*
+!.env.example
