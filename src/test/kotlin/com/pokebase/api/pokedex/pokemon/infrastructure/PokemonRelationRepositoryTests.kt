@@ -1,0 +1,299 @@
+package com.pokebase.api.pokedex.pokemon.infrastructure
+
+import com.pokebase.api.JpaIntegrationTest
+import com.pokebase.api.pokedex.ability.domain.Ability
+import com.pokebase.api.pokedex.ability.domain.AbilityRepository
+import com.pokebase.api.pokedex.ability.domain.AbilityTranslation
+import com.pokebase.api.pokedex.move.domain.Move
+import com.pokebase.api.pokedex.move.domain.MoveRepository
+import com.pokebase.api.pokedex.move.domain.MoveTranslation
+import com.pokebase.api.pokedex.pokemon.domain.Pokemon
+import com.pokebase.api.pokedex.pokemon.domain.PokemonAbility
+import com.pokebase.api.pokedex.pokemon.domain.PokemonAbilityRepository
+import com.pokebase.api.pokedex.pokemon.domain.PokemonDefinition
+import com.pokebase.api.pokedex.pokemon.domain.PokemonMove
+import com.pokebase.api.pokedex.pokemon.domain.PokemonMoveRepository
+import com.pokebase.api.pokedex.pokemon.domain.PokemonRepository
+import com.pokebase.api.pokedex.pokemon.domain.PokemonTranslation
+import com.pokebase.api.pokedex.pokemon.domain.PokemonType
+import com.pokebase.api.pokedex.pokemon.domain.PokemonTypeRepository
+import com.pokebase.api.pokedex.pokemon.domain.values.BaseStats
+import com.pokebase.api.pokedex.pokemon.domain.values.FormeCategory
+import com.pokebase.api.pokedex.pokemon.domain.values.NationalDexNumber
+import com.pokebase.api.pokedex.reference.domain.Type
+import com.pokebase.api.pokedex.reference.domain.TypeRepository
+import com.pokebase.api.pokedex.reference.domain.TypeTranslation
+import com.pokebase.api.pokedex.version.domain.PokedexVersionRepository
+import com.pokebase.api.pokedex.version.pokedexVersion
+import jakarta.persistence.EntityManager
+import org.springframework.beans.factory.annotation.Autowired
+import org.springframework.dao.InvalidDataAccessApiUsageException
+import org.springframework.transaction.support.TransactionTemplate
+import java.util.UUID
+import kotlin.test.BeforeTest
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
+import kotlin.test.assertNull
+import kotlin.test.assertTrue
+
+// 트랜잭션 밖에서도 조회 결과를 사용할 수 있는지 함께 확인한다.
+@JpaIntegrationTest
+class PokemonRelationRepositoryTests @Autowired constructor(
+    private val types: PokemonTypeRepository,
+    private val abilities: PokemonAbilityRepository,
+    private val learnsets: PokemonMoveRepository,
+    private val pokemons: PokemonRepository,
+    private val moves: MoveRepository,
+    private val abilityCatalog: AbilityRepository,
+    private val typeCatalog: TypeRepository,
+    private val versions: PokedexVersionRepository,
+    private val entityManager: EntityManager,
+    private val transaction: TransactionTemplate,
+) {
+    private val key = UUID.randomUUID()
+    private val latest = pokedexVersion("최신 기준")
+    private val child = pokedexVersion("과거 버전", latest.id)
+
+    private val fire by lazy { type("Fire") }
+    private val flying by lazy { type("Flying") }
+
+    @BeforeTest
+    fun saveVersions() {
+        versions.save(latest)
+        versions.save(child)
+    }
+
+    @Test
+    fun `types follow the pokemon resolved in the requested version`() {
+        save(latest.id, types = { listOf(PokemonType(it, flying.typeKey, 2), PokemonType(it, fire.typeKey, 1)) })
+        assertEquals(listOf("Fire", "Flying"), typeNames(child.id))
+
+        save(child.id, types = { listOf(PokemonType(it, flying.typeKey, 1)) })
+        assertEquals(listOf("Flying"), typeNames(child.id))
+        assertEquals(2, types.findInVersion(key, latest.id).size)
+    }
+
+    @Test
+    fun `follows type changes and excludes types absent from the requested version`() {
+        save(latest.id, types = { listOf(PokemonType(it, fire.typeKey, 1), PokemonType(it, flying.typeKey, 2)) })
+        typeCatalog.save(Type(fire.typeKey, child.id, listOf(TypeTranslation("en", "Old Fire"))))
+        typeCatalog.markAbsent(flying.typeKey, child.id)
+
+        assertEquals(listOf("Old Fire"), typeNames(child.id))
+        assertEquals(listOf("Fire", "Flying"), typeNames(latest.id))
+    }
+
+    @Test
+    fun `relations are empty when the pokemon is absent`() {
+        save(
+            latest.id,
+            abilities = { listOf(PokemonAbility(it, ability().abilityKey, PokemonAbility.Slot.PRIMARY)) },
+            moves = { listOf(PokemonMove(it, move(latest.id).moveKey, PokemonMove.Method.TUTOR)) },
+        )
+        pokemons.markAbsent(key, child.id)
+
+        assertTrue(types.findInVersion(key, child.id).isEmpty())
+        assertTrue(abilities.findInVersion(key, child.id).isEmpty())
+        assertTrue(learnsets.findInVersion(key, child.id).isEmpty())
+        assertEquals(1, types.findInVersion(key, latest.id).size)
+        assertEquals(1, abilities.findInVersion(key, latest.id).size)
+        assertEquals(1, learnsets.findInVersion(key, latest.id).size)
+    }
+
+    @Test
+    fun `abilities include the special slot in slot order and follow the requested version`() {
+        val hidden = ability()
+        save(latest.id, abilities = { id ->
+            listOf(
+                PokemonAbility(id, ability().abilityKey, PokemonAbility.Slot.SPECIAL),
+                PokemonAbility(id, hidden.abilityKey, PokemonAbility.Slot.HIDDEN),
+                PokemonAbility(id, ability().abilityKey, PokemonAbility.Slot.PRIMARY),
+            )
+        })
+        abilityCatalog.markAbsent(hidden.abilityKey, child.id)
+
+        assertEquals(
+            listOf(PokemonAbility.Slot.PRIMARY, PokemonAbility.Slot.HIDDEN, PokemonAbility.Slot.SPECIAL),
+            abilities.findInVersion(key, latest.id).map { it.slot },
+        )
+        assertEquals(
+            listOf(PokemonAbility.Slot.PRIMARY, PokemonAbility.Slot.SPECIAL),
+            abilities.findInVersion(key, child.id).map { it.slot },
+        )
+    }
+
+    @Test
+    fun `excludes moves absent from the requested version`() {
+        val kept = move(latest.id)
+        val hidden = move(latest.id)
+        save(latest.id, moves = { id ->
+            listOf(
+                PokemonMove(id, kept.moveKey, PokemonMove.Method.MACHINE),
+                PokemonMove(id, kept.moveKey, PokemonMove.Method.LEVEL_UP, level = 5),
+                PokemonMove(id, hidden.moveKey, PokemonMove.Method.TUTOR),
+            )
+        })
+        moves.markAbsent(hidden.moveKey, child.id)
+
+        assertEquals(3, learnsets.findInVersion(key, latest.id).size)
+        assertEquals(
+            listOf(PokemonMove.Method.LEVEL_UP, PokemonMove.Method.MACHINE),
+            learnsets.findInVersion(key, child.id).map { it.method },
+        )
+    }
+
+    @Test
+    fun `resolves existing move keys across redefinitions and absences`() {
+        val grandchild = versions.save(pokedexVersion("더 과거 버전", child.id))
+        val inherited = move(latest.id).moveKey
+        val absent = move(latest.id).moveKey
+        val restored = move(latest.id).moveKey
+        moves.markAbsent(absent, child.id)
+        moves.markAbsent(restored, child.id)
+        moves.save(newMove(restored, grandchild.id))
+        val keys = setOf(inherited, absent, restored, UUID.randomUUID())
+
+        assertEquals(setOf(inherited, absent, restored), moves.findExistingKeys(keys, latest.id))
+        assertEquals(setOf(inherited), moves.findExistingKeys(keys, child.id))
+        assertEquals(setOf(inherited, restored), moves.findExistingKeys(keys, grandchild.id))
+        assertTrue(moves.findExistingKeys(emptySet(), latest.id).isEmpty())
+    }
+
+    @Test
+    fun `saving again replaces changed relations and keeps unchanged rows`() {
+        val moveKey = move(latest.id).moveKey
+        val pokemon = pokemon(key, latest.id)
+        fun entry(condition: String) =
+            PokemonMove(pokemon.id, moveKey, PokemonMove.Method.EVENT, condition = condition)
+        val abilityKey = ability().abilityKey
+        pokemons.save(
+            PokemonDefinition(
+                pokemon,
+                listOf(PokemonType(pokemon.id, fire.typeKey, 1), PokemonType(pokemon.id, flying.typeKey, 2)),
+                listOf(PokemonAbility(pokemon.id, abilityKey, PokemonAbility.Slot.PRIMARY)),
+                listOf(entry("배포 A"), entry("배포 B")),
+            ),
+        )
+        val keptId = learnsets.findInVersion(key, latest.id).single { it.condition == "배포 A" }.id
+
+        pokemons.save(
+            PokemonDefinition(
+                pokemon,
+                listOf(PokemonType(pokemon.id, flying.typeKey, 1), PokemonType(pokemon.id, fire.typeKey, 2)),
+                emptyList(),
+                listOf(entry("배포 A"), entry("배포 C")),
+            ),
+        )
+        assertEquals(listOf("Flying", "Fire"), typeNames(latest.id))
+        assertTrue(abilities.findInVersion(key, latest.id).isEmpty())
+        val found = learnsets.findInVersion(key, latest.id)
+        assertEquals(setOf("배포 A", "배포 C"), found.map { it.condition }.toSet())
+        assertEquals(keptId, found.single { it.condition == "배포 A" }.id)
+    }
+
+    @Test
+    fun `changes a relation saved again with the same id`() {
+        val pokemon = pokemon(key, latest.id)
+        val relation = PokemonType(pokemon.id, fire.typeKey, 1)
+        pokemons.save(PokemonDefinition(pokemon, listOf(relation), emptyList(), emptyList()))
+        val changed = PokemonType(pokemon.id, flying.typeKey, 1, relation.id)
+        pokemons.save(PokemonDefinition(pokemon, listOf(changed), emptyList(), emptyList()))
+
+        assertEquals("Flying", typeNames(latest.id).single())
+    }
+
+    @Test
+    fun `rejects missing references without saving the pokemon`() {
+        val missing = UUID.randomUUID()
+        assertFailsWith<InvalidDataAccessApiUsageException> {
+            save(latest.id, types = { listOf(PokemonType(it, missing, 1)) })
+        }
+        assertFailsWith<InvalidDataAccessApiUsageException> {
+            save(latest.id, abilities = { listOf(PokemonAbility(it, missing, PokemonAbility.Slot.PRIMARY)) })
+        }
+        assertFailsWith<InvalidDataAccessApiUsageException> {
+            save(latest.id, moves = { listOf(PokemonMove(it, missing, PokemonMove.Method.TUTOR)) })
+        }
+        assertNull(pokemons.findInVersion(key, latest.id))
+        assertFailsWith<InvalidDataAccessApiUsageException> { types.findInVersion(key, missing) }
+    }
+
+    @Test
+    fun `rejects incomplete duplicated or foreign relations`() {
+        val pokemon = pokemon(key, latest.id)
+        val id = pokemon.id
+        val typeKey = UUID.randomUUID()
+        val abilityKey = UUID.randomUUID()
+        fun type(slot: Int, typeKey: UUID = UUID.randomUUID()) = PokemonType(id, typeKey, slot)
+        fun move() = PokemonMove(id, typeKey, PokemonMove.Method.TUTOR)
+        fun ability() = PokemonAbility(id, abilityKey, PokemonAbility.Slot.PRIMARY)
+        fun define(
+            types: List<PokemonType> = listOf(type(1)),
+            abilities: List<PokemonAbility> = emptyList(),
+            moves: List<PokemonMove> = emptyList(),
+        ) = PokemonDefinition(pokemon, types, abilities, moves)
+
+        define()
+        assertFailsWith<IllegalArgumentException> { define(types = emptyList()) }
+        assertFailsWith<IllegalArgumentException> { define(types = listOf(type(2))) }
+        assertFailsWith<IllegalArgumentException> { define(types = listOf(type(1), type(1))) }
+        assertFailsWith<IllegalArgumentException> { define(types = listOf(type(1, typeKey), type(2, typeKey))) }
+        assertFailsWith<IllegalArgumentException> { define(abilities = listOf(ability(), ability())) }
+        assertFailsWith<IllegalArgumentException> { define(moves = listOf(move(), move())) }
+        assertFailsWith<IllegalArgumentException> {
+            define(types = listOf(PokemonType(UUID.randomUUID(), typeKey, 1)))
+        }
+    }
+
+    @Test
+    fun `associations are usable right after saving in the same transaction`() {
+        transaction.executeWithoutResult {
+            save(latest.id)
+            val relation = types.findInVersion(key, latest.id).single()
+            assertEquals(fire.typeKey, relation.typeKey)
+            assertEquals("Charizard", relation.pokemon.nameIn("en"))
+        }
+    }
+
+    private fun save(
+        versionId: UUID,
+        types: (UUID) -> List<PokemonType> = { listOf(PokemonType(it, fire.typeKey, 1)) },
+        abilities: (UUID) -> List<PokemonAbility> = { emptyList() },
+        moves: (UUID) -> List<PokemonMove> = { emptyList() },
+    ): Pokemon {
+        val pokemon = pokemon(key, versionId)
+        return pokemons.save(
+            PokemonDefinition(pokemon, types(pokemon.id), abilities(pokemon.id), moves(pokemon.id)),
+        )
+    }
+
+    private fun typeNames(versionId: UUID) =
+        types.findInVersion(key, versionId).map { typeCatalog.findInVersion(it.typeKey, versionId)?.nameIn("en") }
+
+    private fun type(name: String) =
+        typeCatalog.save(Type(UUID.randomUUID(), latest.id, listOf(TypeTranslation("en", name))))
+
+    private fun ability() = abilityCatalog.save(
+        Ability(UUID.randomUUID(), latest.id, listOf(AbilityTranslation("en", "Blaze"))),
+    )
+
+    private fun move(versionId: UUID) = moves.save(newMove(UUID.randomUUID(), versionId))
+
+    private fun newMove(moveKey: UUID, versionId: UUID) = Move(
+        moveKey = moveKey,
+        versionId = versionId,
+        translations = listOf(MoveTranslation("en", "Tackle")),
+        typeKey = fire.typeKey,
+        category = Move.Category.PHYSICAL,
+    )
+
+    private fun pokemon(key: UUID, versionId: UUID) = Pokemon(
+        pokemonKey = key,
+        versionId = versionId,
+        nationalDexNumber = NationalDexNumber(6),
+        baseStats = BaseStats(78, 84, 78, 109, 85, 100),
+        translations = listOf(PokemonTranslation("en", "Charizard")),
+        formeCategory = FormeCategory.BASE,
+    )
+}
