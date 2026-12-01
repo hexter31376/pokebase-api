@@ -18,7 +18,7 @@ import java.util.UUID
 class PokemonTranslation(
     locale: String,
     name: String,
-) : BaseEntity(), Translation {
+) : BaseEntity(), Translation<PokemonTranslation> {
     @field:Id
     var id: UUID = UUID.randomUUID()
         protected set
@@ -31,9 +31,8 @@ class PokemonTranslation(
     override var name: String = TranslationRules.validName(name)
         protected set
 
-    override fun assignTo(ownerId: UUID) {
-        id = TranslationRules.idOf(ownerId, locale)
-    }
+    override fun copyFor(ownerId: UUID): PokemonTranslation =
+        PokemonTranslation(locale, name).also { it.id = TranslationRules.idOf(ownerId, locale) }
 
     override fun rename(name: String) {
         this.name = TranslationRules.validName(name)

@@ -27,6 +27,7 @@ import com.pokebase.api.pokedex.version.domain.PokedexVersionRepository
 import com.pokebase.api.pokedex.version.pokedexVersion
 import jakarta.persistence.EntityManager
 import jakarta.persistence.PersistenceException
+import org.hibernate.SessionFactory
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.dao.InvalidDataAccessApiUsageException
 import org.springframework.transaction.support.TransactionTemplate
@@ -35,6 +36,7 @@ import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
+import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
@@ -205,6 +207,91 @@ class PokemonRelationRepositoryTests @Autowired constructor(
     }
 
     @Test
+    fun `rejects relation ids used by another pokemon`() {
+        val owner = save(latest.id)
+        val ownerRelation = types.findInVersion(key, latest.id).single()
+        val ownerAbility = PokemonAbility(owner.id, ability().abilityKey, PokemonAbility.Slot.PRIMARY)
+        val ownerMove = PokemonMove(owner.id, move(latest.id).moveKey, PokemonMove.Method.TUTOR)
+        pokemons.save(PokemonDefinition(owner, listOf(ownerRelation), listOf(ownerAbility), listOf(ownerMove)))
+        val other = pokemon(UUID.randomUUID(), latest.id)
+        val otherType = PokemonType(other.id, flying.typeKey, 1)
+
+        val attempts = listOf(
+            PokemonDefinition(
+                other,
+                listOf(PokemonType(other.id, flying.typeKey, 1, ownerRelation.id)),
+                emptyList(),
+                emptyList(),
+            ),
+            PokemonDefinition(
+                other,
+                listOf(otherType),
+                listOf(PokemonAbility(other.id, ownerAbility.abilityKey, PokemonAbility.Slot.HIDDEN, ownerAbility.id)),
+                emptyList(),
+            ),
+            PokemonDefinition(
+                other,
+                listOf(otherType),
+                emptyList(),
+                listOf(PokemonMove(other.id, ownerMove.moveKey, PokemonMove.Method.MACHINE, id = ownerMove.id)),
+            ),
+        )
+        for (attempt in attempts) {
+            assertFailsWith<InvalidDataAccessApiUsageException> { pokemons.save(attempt) }
+        }
+
+        assertNull(pokemons.findInVersion(other.pokemonKey, latest.id))
+        assertEquals(listOf("Fire"), typeNames(latest.id))
+        assertEquals(PokemonAbility.Slot.PRIMARY, abilities.findInVersion(key, latest.id).single().slot)
+        assertEquals(PokemonMove.Method.TUTOR, learnsets.findInVersion(key, latest.id).single().method)
+    }
+
+    @Test
+    fun `rejects a new relation reusing the id of a kept relation`() {
+        val pokemon = pokemon(key, latest.id)
+        val kept = PokemonType(pokemon.id, fire.typeKey, 1)
+        pokemons.save(PokemonDefinition(pokemon, listOf(kept), emptyList(), emptyList()))
+
+        assertFailsWith<InvalidDataAccessApiUsageException> {
+            pokemons.save(
+                PokemonDefinition(
+                    pokemon,
+                    listOf(PokemonType(pokemon.id, fire.typeKey, 1), PokemonType(pokemon.id, flying.typeKey, 2, kept.id)),
+                    emptyList(),
+                    emptyList(),
+                ),
+            )
+        }
+        assertEquals(listOf("Fire"), typeNames(latest.id))
+    }
+
+    @Test
+    fun `adds relations without selecting each row`() {
+        val moveKeys = List(20) { move(latest.id).moveKey }
+        val pokemon = pokemon(key, latest.id)
+        fun saveWith(count: Int): Long {
+            val statistics = entityManager.entityManagerFactory.unwrap(SessionFactory::class.java).statistics
+            statistics.isStatisticsEnabled = true
+            val before = statistics.prepareStatementCount
+            pokemons.save(
+                PokemonDefinition(
+                    pokemon,
+                    listOf(PokemonType(pokemon.id, fire.typeKey, 1)),
+                    emptyList(),
+                    moveKeys.take(count).map { PokemonMove(pokemon.id, it, PokemonMove.Method.TUTOR) },
+                ),
+            )
+            return (statistics.prepareStatementCount - before).also { statistics.isStatisticsEnabled = false }
+        }
+        saveWith(0)
+        val addingOne = saveWith(1)
+        val addingNineteen = saveWith(20)
+
+        // 늘어난 18개마다 추가 문장 하나씩만 더 실행한다.
+        assertEquals(18, addingNineteen - addingOne)
+    }
+
+    @Test
     fun `rejects missing references without saving the pokemon`() {
         val missing = UUID.randomUUID()
         assertFailsWith<InvalidDataAccessApiUsageException> {
@@ -254,6 +341,22 @@ class PokemonRelationRepositoryTests @Autowired constructor(
         assertFailsWith<IllegalArgumentException> { define(types = listOf(type(1, typeKey), type(2, typeKey))) }
         assertFailsWith<IllegalArgumentException> { define(abilities = listOf(ability(), ability())) }
         assertFailsWith<IllegalArgumentException> { define(moves = listOf(move(), move())) }
+        val sharedId = UUID.randomUUID()
+        assertFailsWith<IllegalArgumentException> {
+            define(types = listOf(type(1), type(2)).map { PokemonType(id, it.typeKey, it.slot, sharedId) })
+        }
+        assertFailsWith<IllegalArgumentException> {
+            define(
+                abilities = listOf(PokemonAbility.Slot.PRIMARY, PokemonAbility.Slot.HIDDEN)
+                    .map { PokemonAbility(id, abilityKey, it, sharedId) },
+            )
+        }
+        assertFailsWith<IllegalArgumentException> {
+            define(
+                moves = listOf(PokemonMove.Method.TUTOR, PokemonMove.Method.MACHINE)
+                    .map { PokemonMove(id, typeKey, it, id = sharedId) },
+            )
+        }
         assertFailsWith<IllegalArgumentException> {
             define(types = listOf(PokemonType(UUID.randomUUID(), typeKey, 1)))
         }
@@ -266,6 +369,7 @@ class PokemonRelationRepositoryTests @Autowired constructor(
             val relation = types.findInVersion(key, latest.id).single()
             assertEquals(fire.typeKey, relation.typeKey)
             assertEquals("Charizard", relation.pokemon.nameIn("en"))
+            assertNotNull(relation.createdAt)
         }
     }
 

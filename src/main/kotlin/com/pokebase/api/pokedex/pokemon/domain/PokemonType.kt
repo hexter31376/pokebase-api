@@ -24,9 +24,9 @@ class PokemonType(
     typeKey: UUID,
     slot: Int,
     id: UUID = UUID.randomUUID(),
-) : BaseEntity() {
+) : BaseEntity(), PokemonRelation {
     @field:Column(name = "pokemon_id", nullable = false, updatable = false)
-    var pokemonId: UUID = pokemonId
+    override var pokemonId: UUID = pokemonId
         protected set
 
     // 타입의 버전별 레코드가 아닌, 동일 타입을 가리키는 내부 식별자
@@ -46,6 +46,11 @@ class PokemonType(
     @field:JoinColumn(name = "pokemon_id", insertable = false, updatable = false)
     lateinit var pokemon: Pokemon
         protected set
+
+    override fun attachTo(pokemon: Pokemon) {
+        require(pokemon.id == pokemonId) { "다른 포켓몬의 관계는 연결할 수 없습니다." }
+        this.pokemon = pokemon
+    }
 
     fun hasSameContentAs(other: PokemonType): Boolean =
         pokemonId == other.pokemonId && typeKey == other.typeKey && slot == other.slot

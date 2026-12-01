@@ -1,0 +1,107 @@
+package com.pokebase.api.pokedex.version.infrastructure
+
+import com.pokebase.api.JpaIntegrationTest
+import com.pokebase.api.pokedex.ability.domain.Ability
+import com.pokebase.api.pokedex.ability.domain.AbilityRepository
+import com.pokebase.api.pokedex.ability.domain.AbilityTranslation
+import com.pokebase.api.pokedex.reference.domain.Type
+import com.pokebase.api.pokedex.reference.domain.TypeRepository
+import com.pokebase.api.pokedex.reference.domain.TypeTranslation
+import com.pokebase.api.pokedex.version.domain.PokedexVersionRepository
+import com.pokebase.api.pokedex.version.pokedexVersion
+import jakarta.persistence.EntityManager
+import org.springframework.beans.factory.annotation.Autowired
+import org.springframework.dao.InvalidDataAccessApiUsageException
+import org.springframework.transaction.annotation.Transactional
+import java.util.UUID
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
+import kotlin.test.assertNotNull
+
+@JpaIntegrationTest
+@Transactional
+class VersionedEntryIdentityTests @Autowired constructor(
+    private val versions: PokedexVersionRepository,
+    private val types: TypeRepository,
+    private val abilities: AbilityRepository,
+    private val entityManager: EntityManager,
+) {
+    private val key = UUID.randomUUID()
+    private val parentId by lazy { versions.save(pokedexVersion("부모")).id }
+    private val childId by lazy { versions.save(pokedexVersion("자식", parentId)).id }
+
+    @Test
+    fun `rejects reusing an id for another version or key`() {
+        val stored = types.save(type(parentId, "Fire"))
+
+        for (clearContext in listOf(false, true)) {
+            if (clearContext) flushAndClear()
+            assertFailsWith<InvalidDataAccessApiUsageException> { types.save(type(childId, "Child", stored.id)) }
+            assertFailsWith<InvalidDataAccessApiUsageException> {
+                types.save(Type(UUID.randomUUID(), parentId, names("Other"), stored.id))
+            }
+        }
+
+        flushAndClear()
+        assertEquals("Fire", types.findInVersion(key, parentId)?.nameIn("en"))
+        assertEquals("Fire", types.findInVersion(key, childId)?.nameIn("en"))
+    }
+
+    @Test
+    fun `rejects reusing an id of a different definition even when the version already has one`() {
+        val parent = types.save(type(parentId, "Fire"))
+        types.save(type(childId, "Flame"))
+
+        assertFailsWith<InvalidDataAccessApiUsageException> { types.save(type(childId, "Child", parent.id)) }
+
+        flushAndClear()
+        assertEquals("Fire", types.findInVersion(key, parentId)?.nameIn("en"))
+        assertEquals("Flame", types.findInVersion(key, childId)?.nameIn("en"))
+    }
+
+    @Test
+    fun `keeps creation times when saving a rebuilt entry`() {
+        val stored = types.save(type(parentId, "Fire"))
+        val createdAt = assertNotNull(stored.createdAt)
+        val translatedAt = assertNotNull(stored.translations.single().createdAt)
+
+        val rebuilt = Type(key, parentId, names("Flame") + TypeTranslation("ko", "불꽃"), stored.id)
+        val saved = types.save(rebuilt)
+
+        assertEquals("Flame", saved.nameIn("en"))
+        assertEquals(createdAt, saved.createdAt)
+        assertEquals(translatedAt, saved.translations.single { it.locale == "en" }.createdAt)
+        assertNotNull(saved.translations.single { it.locale == "ko" }.createdAt)
+        assertEquals(createdAt, types.findInVersion(key, parentId)?.createdAt)
+    }
+
+    @Test
+    fun `defines a child version from stored translations without changing the parent`() {
+        val parent = abilities.save(
+            Ability(key, parentId, listOf(AbilityTranslation("en", "Blaze", "Powers up Fire moves."))),
+        )
+        flushAndClear()
+        val stored = assertNotNull(abilities.findById(parent.id))
+
+        val child = abilities.save(Ability(key, childId, stored.translations))
+        child.rename("en", "Child Blaze")
+        child.changeDescription("en", "Changed")
+        flushAndClear()
+
+        val reloaded = assertNotNull(abilities.findInVersion(key, parentId))
+        assertEquals("Blaze", reloaded.nameIn("en"))
+        assertEquals("Powers up Fire moves.", reloaded.descriptionIn("en"))
+        assertEquals("Child Blaze", abilities.findInVersion(key, childId)?.nameIn("en"))
+    }
+
+    private fun flushAndClear() {
+        entityManager.flush()
+        entityManager.clear()
+    }
+
+    private fun names(english: String) = listOf(TypeTranslation("en", english))
+
+    private fun type(versionId: UUID, english: String, id: UUID = UUID.randomUUID()) =
+        Type(key, versionId, names(english), id)
+}

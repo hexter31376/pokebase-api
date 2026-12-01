@@ -44,6 +44,7 @@ class VersionInheritanceTests {
         return VersionInheritance(object : PokedexVersionRepository {
             override fun findById(id: UUID): PokedexVersion? = versions[id]
             override fun findByCode(code: String): PokedexVersion? = versions.values.find { it.code == code }
+            override fun lock(id: UUID): PokedexVersion? = error("읽기 전용 테스트 저장소")
             override fun save(version: PokedexVersion): PokedexVersion = error("읽기 전용 테스트 저장소")
         })
     }

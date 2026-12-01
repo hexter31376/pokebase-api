@@ -20,7 +20,7 @@ class AbilityTranslation(
     locale: String,
     name: String,
     description: String? = null,
-) : BaseEntity(), Translation, Describable {
+) : BaseEntity(), Translation<AbilityTranslation>, Describable {
     @field:Id
     var id: UUID = UUID.randomUUID()
         protected set
@@ -37,9 +37,8 @@ class AbilityTranslation(
     override var description: String? = TranslationRules.validDescription(description)
         protected set
 
-    override fun assignTo(ownerId: UUID) {
-        id = TranslationRules.idOf(ownerId, locale)
-    }
+    override fun copyFor(ownerId: UUID): AbilityTranslation =
+        AbilityTranslation(locale, name, description).also { it.id = TranslationRules.idOf(ownerId, locale) }
 
     override fun rename(name: String) {
         this.name = TranslationRules.validName(name)
