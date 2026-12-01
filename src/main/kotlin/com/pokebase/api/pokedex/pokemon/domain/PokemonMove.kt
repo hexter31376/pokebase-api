@@ -21,10 +21,10 @@ class PokemonMove(
     level: Int? = null,
     condition: String? = null,
     id: UUID = UUID.randomUUID(),
-) : BaseEntity() {
+) : BaseEntity(), PokemonRelation {
     // 습득 정보가 속한 버전별 포켓몬 레코드
     @field:Column(name = "pokemon_id", nullable = false, updatable = false)
-    var pokemonId: UUID = pokemonId
+    override var pokemonId: UUID = pokemonId
         protected set
 
     // 기술의 버전별 레코드가 아닌, 동일 기술을 가리키는 내부 식별자
@@ -63,6 +63,11 @@ class PokemonMove(
         if (method == Method.EVENT || method == Method.OTHER) {
             require(!condition.isNullOrBlank()) { "이벤트·기타 습득에는 조건 설명이 필요합니다." }
         }
+    }
+
+    override fun attachTo(pokemon: Pokemon) {
+        require(pokemon.id == pokemonId) { "다른 포켓몬의 관계는 연결할 수 없습니다." }
+        this.pokemon = pokemon
     }
 
     fun hasSameContentAs(other: PokemonMove): Boolean =

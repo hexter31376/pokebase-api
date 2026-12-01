@@ -6,6 +6,7 @@ import com.pokebase.api.pokedex.pokemon.domain.Pokemon
 import com.pokebase.api.pokedex.pokemon.domain.PokemonAbility
 import com.pokebase.api.pokedex.pokemon.domain.PokemonDefinition
 import com.pokebase.api.pokedex.pokemon.domain.PokemonMove
+import com.pokebase.api.pokedex.pokemon.domain.PokemonRelation
 import com.pokebase.api.pokedex.pokemon.domain.PokemonRepository
 import com.pokebase.api.pokedex.pokemon.domain.PokemonType
 import com.pokebase.api.pokedex.reference.domain.TypeRepository
@@ -34,9 +35,9 @@ class JpaPokemonRepository(
         requireExistingReferences(definition)
 
         val saved = store.save(pokemon, pokemon.pokemonKey, pokemon.versionId)
-        replaceAll(definition.types, PokemonType::hasSameContentAs, saved.id)
-        replaceAll(definition.abilities, PokemonAbility::hasSameContentAs, saved.id)
-        replaceAll(definition.moves, PokemonMove::hasSameContentAs, saved.id)
+        replaceAll(definition.types, PokemonType::hasSameContentAs, saved)
+        replaceAll(definition.abilities, PokemonAbility::hasSameContentAs, saved)
+        replaceAll(definition.moves, PokemonMove::hasSameContentAs, saved)
         return saved
     }
 
@@ -70,22 +71,17 @@ class JpaPokemonRepository(
         require(missing.isEmpty()) { "해당 버전에 존재하지 않는 $label: $missing" }
     }
 
-    // JPA는 삭제보다 추가를 먼저 실행하므로, 슬롯이 겹치지 않도록 삭제를 먼저 반영한다.
-    private inline fun <reified T : Any> replaceAll(desired: List<T>, isSame: (T, T) -> Boolean, pokemonId: UUID) {
+    private inline fun <reified T : PokemonRelation> replaceAll(
+        desired: List<T>,
+        isSame: (T, T) -> Boolean,
+        pokemon: Pokemon,
+    ) {
         val existing = entityManager.createQuery(
             "select r from ${T::class.simpleName} r where r.pokemonId = :pokemonId",
             T::class.java,
         )
-            .setParameter("pokemonId", pokemonId)
+            .setParameter("pokemonId", pokemon.id)
             .resultList
-        val added = desired.filter { candidate -> existing.none { isSame(it, candidate) } }
-        existing
-            .filter { stored -> desired.none { isSame(it, stored) } }
-            .forEach(entityManager::remove)
-        entityManager.flush()
-        // 식별자로만 저장하므로, 같은 트랜잭션에서도 연관 객체를 읽을 수 있게 다시 조회한다.
-        val saved = added.map(entityManager::merge)
-        entityManager.flush()
-        saved.forEach(entityManager::refresh)
+        entityManager.replaceRows(existing, desired, isSame) { it.attachTo(pokemon) }
     }
 }

@@ -17,6 +17,9 @@ class PokemonDefinition(
     init {
         val ownerIds = types.map { it.pokemonId } + abilities.map { it.pokemonId } + moves.map { it.pokemonId }
         require(ownerIds.all { it == pokemon.id }) { "다른 포켓몬의 관계를 함께 저장할 수 없습니다." }
+        for (ids in listOf(types.map { it.id }, abilities.map { it.id }, moves.map { it.id })) {
+            require(ids.distinct().size == ids.size) { "서로 다른 관계가 같은 식별자를 사용할 수 없습니다." }
+        }
         require(types.any { it.slot == 1 }) { "첫 번째 타입은 필수입니다." }
         require(types.distinctBy { it.slot }.size == types.size) { "같은 슬롯의 타입은 중복될 수 없습니다." }
         require(types.distinctBy { it.typeKey }.size == types.size) { "같은 타입은 중복될 수 없습니다." }
