@@ -1,0 +1,32 @@
+package com.pokebase.api.pokedex.version.infrastructure
+
+import com.pokebase.api.pokedex.version.domain.PokedexVersion
+import com.pokebase.api.pokedex.version.domain.PokedexVersionRepository
+import jakarta.persistence.EntityManager
+import org.springframework.stereotype.Repository
+import org.springframework.transaction.annotation.Transactional
+import java.util.UUID
+
+@Repository
+@Transactional(readOnly = true)
+class JpaPokedexVersionRepository(private val entityManager: EntityManager) : PokedexVersionRepository {
+    @Transactional
+    override fun save(version: PokedexVersion): PokedexVersion {
+        // 부모는 먼저 저장하며, 저장된 부모 연결은 변경하지 않는다.
+        version.parentId?.let { requireNotNull(findById(it)) { "존재하지 않는 부모 버전입니다: $it" } }
+        val existing = findById(version.id)
+        require(existing == null || existing.parentId == version.parentId) { "저장된 버전의 부모는 변경할 수 없습니다." }
+        require(existing == null || existing.code == version.code) { "저장된 버전의 코드는 변경할 수 없습니다." }
+        val sameCode = findByCode(version.code)
+        require(sameCode == null || sameCode.id == version.id) { "이미 사용 중인 버전 코드입니다: ${version.code}" }
+        return entityManager.merge(version)
+    }
+
+    override fun findById(id: UUID): PokedexVersion? = entityManager.find(PokedexVersion::class.java, id)
+
+    override fun findByCode(code: String): PokedexVersion? =
+        entityManager.createQuery("select v from PokedexVersion v where v.code = :code", PokedexVersion::class.java)
+            .setParameter("code", code)
+            .resultList
+            .firstOrNull()
+}
