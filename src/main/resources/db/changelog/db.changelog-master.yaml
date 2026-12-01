@@ -1,0 +1,6 @@
+# changes 폴더의 변경 파일을 파일 이름순으로 적용한다.
+databaseChangeLog:
+  - includeAll:
+      path: changes/
+      relativeToChangelogFile: true
+      errorIfMissingOrEmpty: false
