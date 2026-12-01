@@ -19,7 +19,8 @@ class JpaPokedexVersionRepository(private val entityManager: EntityManager) : Po
         require(existing == null || existing.code == version.code) { "저장된 버전의 코드는 변경할 수 없습니다." }
         val sameCode = findByCode(version.code)
         require(sameCode == null || sameCode.id == version.id) { "이미 사용 중인 버전 코드입니다: ${version.code}" }
-        return entityManager.merge(version)
+        // 새로 만든 객체를 병합하면 비어 있는 생성 시각까지 덮어쓰므로, 조회한 버전의 이름만 바꾼다.
+        return existing?.apply { rename(version.name) } ?: entityManager.merge(version)
     }
 
     override fun findById(id: UUID): PokedexVersion? = entityManager.find(PokedexVersion::class.java, id)
