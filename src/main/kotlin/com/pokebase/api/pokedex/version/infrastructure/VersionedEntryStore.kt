@@ -1,5 +1,7 @@
 package com.pokebase.api.pokedex.version.infrastructure
 
+import com.pokebase.api.pokedex.domain.translation.Translated
+import com.pokebase.api.pokedex.domain.translation.findIn
 import com.pokebase.api.pokedex.version.domain.RosterResult
 import com.pokebase.api.pokedex.version.domain.VersionAbsence
 import com.pokebase.api.pokedex.version.domain.VersionAbsenceRepository
@@ -9,7 +11,7 @@ import org.springframework.stereotype.Component
 import java.util.UUID
 
 // 버전별로 정의하는 항목의 저장·조회를 공유한다. 저장소가 상속 대신 조합해서 사용하며, 트랜잭션은 저장소가 관리한다.
-class VersionedEntryStore<T : Any>(
+class VersionedEntryStore<T : Translated<*>>(
     private val entityManager: EntityManager,
     private val inheritance: VersionInheritance,
     private val absences: VersionAbsenceRepository,
@@ -23,6 +25,10 @@ class VersionedEntryStore<T : Any>(
         inheritance.lockForChange(versionId)
         require(!absences.exists(kind, entryKey, versionId)) {
             "없음으로 표시된 버전에는 저장할 수 없습니다: ${kind.label} $entryKey"
+        }
+        findById(identifierOf(entry))?.let { stored ->
+            requireSameIdentity(stored, entryKey, versionId)
+            keepCreationTimes(entry, stored)
         }
         return entityManager.merge(entry)
     }
@@ -81,6 +87,26 @@ class VersionedEntryStore<T : Any>(
         return result
     }
 
+    // 병합은 식별자만으로 행을 찾으므로, 다른 항목이나 버전의 정의를 덮어쓰지 않게 한다.
+    private fun requireSameIdentity(stored: T, entryKey: UUID, versionId: UUID) {
+        val definition = findDefinition(entryKey, versionId)
+        require(definition != null && identifierOf(definition) == identifierOf(stored)) {
+            "저장된 항목의 키와 버전은 변경할 수 없습니다: ${kind.label} $entryKey"
+        }
+    }
+
+    private fun keepCreationTimes(entry: T, stored: T) {
+        // 조회한 항목은 이미 생성 시각을 가지고 있다.
+        if (entry.createdAt != null) return
+        entry.keepCreationTimeOf(stored)
+        entry.translations.forEach { translation ->
+            stored.translations.findIn(translation.locale)?.let(translation::keepCreationTimeOf)
+        }
+    }
+
+    private fun identifierOf(entry: T): UUID =
+        entityManager.entityManagerFactory.persistenceUnitUtil.getIdentifier(entry) as UUID
+
     // 항목마다 가장 가까운 버전의 정의 또는 없음 표시를 따른다.
     private fun findVisibleKeys(lineage: List<UUID>): Set<UUID> {
         val visible = mutableSetOf<UUID>()
@@ -131,6 +157,6 @@ class VersionedEntryStoreFactory(
     private val inheritance: VersionInheritance,
     private val absences: VersionAbsenceRepository,
 ) {
-    fun <T : Any> create(kind: VersionAbsence.Kind, entityType: Class<T>, keyAttribute: String) =
+    fun <T : Translated<*>> create(kind: VersionAbsence.Kind, entityType: Class<T>, keyAttribute: String) =
         VersionedEntryStore(entityManager, inheritance, absences, kind, entityType, keyAttribute)
 }

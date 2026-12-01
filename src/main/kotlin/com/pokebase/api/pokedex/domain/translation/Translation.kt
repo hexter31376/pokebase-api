@@ -1,9 +1,10 @@
 package com.pokebase.api.pokedex.domain.translation
 
+import com.pokebase.api.common.domain.Audited
 import java.util.UUID
 
 // 한 언어의 번역 이름
-interface Translation<T : Translation<T>> {
+interface Translation<T : Translation<T>> : Audited {
     val locale: String
     val name: String
 
