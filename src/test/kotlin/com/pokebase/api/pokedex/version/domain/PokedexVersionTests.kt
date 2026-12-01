@@ -22,4 +22,15 @@ class PokedexVersionTests {
             assertFailsWith<IllegalArgumentException>(code) { PokedexVersion(code, "버전") }
         }
     }
+
+    @Test
+    fun `renames only to a non-blank name`() {
+        val version = PokedexVersion("4", "4세대")
+
+        version.rename("DP")
+
+        assertEquals("DP", version.name)
+        assertFailsWith<IllegalArgumentException> { version.rename(" ") }
+        assertEquals("DP", version.name)
+    }
 }
