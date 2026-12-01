@@ -1,7 +1,7 @@
 package com.pokebase.api.pokedex.domain.translation
 
 // 번역 이름을 가지는 엔티티
-interface Translated<T : Translation> {
+interface Translated<T : Translation<T>> {
     val translations: List<T>
 
     fun addTranslation(translation: T)
