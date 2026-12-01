@@ -5,7 +5,10 @@ import jakarta.persistence.Column
 import jakarta.persistence.Entity
 import jakarta.persistence.EnumType
 import jakarta.persistence.Enumerated
+import jakarta.persistence.FetchType
 import jakarta.persistence.Id
+import jakarta.persistence.JoinColumn
+import jakarta.persistence.ManyToOne
 import jakarta.persistence.Table
 import java.util.UUID
 
@@ -44,6 +47,11 @@ class PokemonMove(
 
     @field:Id
     var id: UUID = id
+        protected set
+
+    @field:ManyToOne(fetch = FetchType.LAZY)
+    @field:JoinColumn(name = "pokemon_id", insertable = false, updatable = false)
+    lateinit var pokemon: Pokemon
         protected set
 
     init {

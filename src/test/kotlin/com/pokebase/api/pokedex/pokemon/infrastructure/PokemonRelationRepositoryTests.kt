@@ -26,6 +26,7 @@ import com.pokebase.api.pokedex.reference.domain.TypeTranslation
 import com.pokebase.api.pokedex.version.domain.PokedexVersionRepository
 import com.pokebase.api.pokedex.version.pokedexVersion
 import jakarta.persistence.EntityManager
+import jakarta.persistence.PersistenceException
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.dao.InvalidDataAccessApiUsageException
 import org.springframework.transaction.support.TransactionTemplate
@@ -217,6 +218,18 @@ class PokemonRelationRepositoryTests @Autowired constructor(
         }
         assertNull(pokemons.findInVersion(key, latest.id))
         assertFailsWith<InvalidDataAccessApiUsageException> { types.findInVersion(key, missing) }
+    }
+
+    @Test
+    fun `database rejects learning entries of a missing pokemon`() {
+        val orphan = PokemonMove(UUID.randomUUID(), UUID.randomUUID(), PokemonMove.Method.TUTOR)
+
+        assertFailsWith<PersistenceException> {
+            transaction.executeWithoutResult {
+                entityManager.persist(orphan)
+                entityManager.flush()
+            }
+        }
     }
 
     @Test
