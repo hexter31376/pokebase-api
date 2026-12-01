@@ -3,7 +3,9 @@ package com.pokebase.api.pokedex.version.infrastructure
 import com.pokebase.api.pokedex.version.domain.PokedexVersion
 import com.pokebase.api.pokedex.version.domain.PokedexVersionRepository
 import jakarta.persistence.EntityManager
+import jakarta.persistence.LockModeType
 import org.springframework.stereotype.Repository
+import org.springframework.transaction.annotation.Propagation
 import org.springframework.transaction.annotation.Transactional
 import java.util.UUID
 
@@ -28,6 +30,15 @@ class JpaPokedexVersionRepository(private val entityManager: EntityManager) : Po
     override fun findByCode(code: String): PokedexVersion? =
         entityManager.createQuery("select v from PokedexVersion v where v.code = :code", PokedexVersion::class.java)
             .setParameter("code", code)
+            .resultList
+            .firstOrNull()
+
+    // 별도의 트랜잭션을 시작하면 반환하자마자 잠금이 풀리므로, 진행 중인 트랜잭션이 있어야 한다.
+    @Transactional(propagation = Propagation.MANDATORY)
+    override fun lock(id: UUID): PokedexVersion? =
+        entityManager.createQuery("select v from PokedexVersion v where v.id = :id", PokedexVersion::class.java)
+            .setParameter("id", id)
+            .setLockMode(LockModeType.PESSIMISTIC_WRITE)
             .resultList
             .firstOrNull()
 }

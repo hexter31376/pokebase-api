@@ -20,7 +20,7 @@ class VersionedEntryStore<T : Any>(
     private val entityName = entityType.simpleName
 
     fun save(entry: T, entryKey: UUID, versionId: UUID): T {
-        inheritance.requireExists(versionId)
+        inheritance.lockForChange(versionId)
         require(!absences.exists(kind, entryKey, versionId)) {
             "없음으로 표시된 버전에는 저장할 수 없습니다: ${kind.label} $entryKey"
         }
@@ -52,6 +52,7 @@ class VersionedEntryStore<T : Any>(
         )
 
     fun markAbsent(entryKey: UUID, versionId: UUID) {
+        inheritance.lockForChange(versionId)
         require(findDefinition(entryKey, versionId) == null) {
             "정의된 버전은 없음으로 표시할 수 없습니다: ${kind.label} $entryKey"
         }
@@ -62,6 +63,7 @@ class VersionedEntryStore<T : Any>(
         absences.clear(kind, entryKey, versionId)
 
     fun applyRoster(rosterKeys: Set<UUID>, versionId: UUID): RosterResult {
+        inheritance.lockForChange(versionId)
         val ancestors = inheritance.lineageFrom(versionId).drop(1)
         val defined = findDefinedKeys(versionId)
         val unlisted = defined - rosterKeys
