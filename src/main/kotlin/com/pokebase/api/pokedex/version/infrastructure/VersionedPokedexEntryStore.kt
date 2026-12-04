@@ -1,6 +1,7 @@
 package com.pokebase.api.pokedex.version.infrastructure
 
 import com.pokebase.api.pokedex.domain.translation.TranslatedPokedexEntry
+import com.pokebase.api.pokedex.domain.translation.TranslationDescription
 import com.pokebase.api.pokedex.domain.translation.findTranslationByLocale
 import com.pokebase.api.pokedex.version.domain.PokedexVersionInheritance
 import com.pokebase.api.pokedex.version.domain.PokedexVersionEntryAbsence
@@ -10,6 +11,7 @@ import com.pokebase.api.pokedex.version.domain.VersionRosterUpdateResult
 import jakarta.persistence.EntityManager
 import tools.jackson.databind.ObjectMapper
 import tools.jackson.databind.node.ObjectNode
+import java.lang.reflect.Field
 import java.util.UUID
 
 /**
@@ -27,6 +29,12 @@ class VersionedPokedexEntryStore<T : TranslatedPokedexEntry<*>>(
     private val objectMapper: ObjectMapper,
 ) {
     private val pokedexEntryEntityName = entityManager.metamodel.entity(entryEntityType).name
+
+    // 조회 쿼리와 같은 `translationEntries` 매핑을 사용한다. 다시 만든 항목의 번역 목록을 저장 행 기준으로 바꿀 때 쓴다.
+    private val translationEntriesField: Field by lazy {
+        (entityManager.metamodel.entity(entryEntityType).getAttribute("translationEntries").javaMember as Field)
+            .apply { isAccessible = true }
+    }
 
     /**
      * 지정 버전의 항목 필드를 수정한다.
@@ -100,6 +108,7 @@ class VersionedPokedexEntryStore<T : TranslatedPokedexEntry<*>>(
     /**
      * 한 버전의 완전 정의를 저장한다. 기존 행은 키와 버전이 유지되는지 확인한 뒤 병합하고,
      * 새 정의는 영속화한다. 없음 표시가 있는 버전에는 저장할 수 없다.
+     * 다시 만든 항목의 번역은 같은 언어의 저장된 번역 행을 갱신하고, 없는 언어만 새로 추가한다.
      */
     fun save(pokedexEntry: T, pokedexEntryKey: UUID, pokedexVersionId: Long): T {
         versionInheritance.lockForChange(pokedexVersionId)
@@ -111,6 +120,7 @@ class VersionedPokedexEntryStore<T : TranslatedPokedexEntry<*>>(
         }?.let { storedPokedexEntry ->
             requireSameIdentity(storedPokedexEntry, pokedexEntryKey, pokedexVersionId)
             keepCreationTimes(pokedexEntry, storedPokedexEntry)
+            reuseStoredTranslationRows(pokedexEntry, storedPokedexEntry)
         }
         return persistenceIdentifierOf(pokedexEntry)?.let { entityManager.merge(pokedexEntry) }
             ?: pokedexEntry.also(entityManager::persist)
@@ -280,6 +290,30 @@ class VersionedPokedexEntryStore<T : TranslatedPokedexEntry<*>>(
         pokedexEntry.translations.forEach { translation ->
             storedPokedexEntry.translations.findTranslationByLocale(translation.localeCode)
                 ?.let(translation::keepCreationTimeOf)
+        }
+    }
+
+    /**
+     * 병합하면 ID 없는 번역은 새 행으로 추가되는데, JPA는 고아 행 삭제보다 추가를 먼저 실행한다.
+     * 같은 언어의 행을 새로 추가하면 (항목, 언어) 유니크 제약을 위반하므로, 저장된 번역 행에 값을 옮겨 그 행을 대신 병합한다.
+     */
+    private fun reuseStoredTranslationRows(pokedexEntry: T, storedPokedexEntry: T) {
+        // 조회한 엔티티를 그대로 저장하면 영속 컬렉션을 유지해야 하므로 바꾸지 않는다.
+        if (pokedexEntry === storedPokedexEntry) return
+        val translationsToMerge = pokedexEntry.translations.map { translation ->
+            storedPokedexEntry.translations.findTranslationByLocale(translation.localeCode)
+                ?.apply {
+                    renameTranslation(translation.translatedName)
+                    if (this is TranslationDescription && translation is TranslationDescription) {
+                        changeTranslationDescription(translation.translatedDescription)
+                    }
+                }
+                ?: translation
+        }
+        @Suppress("UNCHECKED_CAST")
+        (translationEntriesField.get(pokedexEntry) as MutableList<Any>).apply {
+            clear()
+            addAll(translationsToMerge)
         }
     }
 

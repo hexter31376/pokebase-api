@@ -200,6 +200,34 @@ class VersionedPokedexEntryStoreTests @Autowired constructor(
         transaction { assertNull(entries.findEntryInVersion(pokedexEntryKey, unrelatedVersionId)) }
     }
 
+    @Test
+    fun `saving a rebuilt definition reuses stored translation rows by locale`() {
+        val storedPokedexEntryId = assertNotNull(saveParentDefinition().id)
+        val (englishTranslationId, englishCreatedAt) = transaction {
+            val storedEnglish = assertNotNull(entries.findEntryById(storedPokedexEntryId)).translations.single { it.localeCode == "en" }
+            assertNotNull(storedEnglish.id) to assertNotNull(storedEnglish.createdAt)
+        }
+
+        transaction {
+            entries.save(SnapshotTestPokemon(
+                pokedexEntryKey, parentVersionId, 80, 100, 90, "Original effect",
+                mutableListOf(SnapshotTestTranslation("en", "Rebuilt name", "Rebuilt description"),
+                    SnapshotTestTranslation("ja", "日本語の名前", "説明")),
+                storedPokedexEntryId,
+            ), pokedexEntryKey, parentVersionId)
+        }
+
+        transaction {
+            val reloaded = assertNotNull(entries.findEntryById(storedPokedexEntryId))
+            val english = reloaded.translations.single { it.localeCode == "en" }
+            assertEquals(englishTranslationId, english.id)
+            assertEquals("Rebuilt name", english.translatedName)
+            assertEquals("Rebuilt description", english.translatedDescription)
+            assertEquals(englishCreatedAt, english.createdAt)
+            assertEquals(setOf("en", "ja"), reloaded.translations.map { it.localeCode }.toSet())
+        }
+    }
+
     private fun saveParentDefinition() = transaction {
         entries.save(SnapshotTestPokemon(
             pokedexEntryKey, parentVersionId, 80, 100, 90, "Original effect",
@@ -223,12 +251,13 @@ class SnapshotTestPokemon(
     var defense: Int,
     var effect: String?,
     @field:OneToMany(cascade = [CascadeType.ALL], orphanRemoval = true)
-    @field:JoinColumn(name = "pokemon_id")
+    @field:JoinColumn(name = "pokemon_id", nullable = false)
     val translationEntries: MutableList<SnapshotTestTranslation>,
+    snapshotPokemonId: Long? = null,
 ) : BaseEntity(), TranslatedPokedexEntry<SnapshotTestTranslation> {
     @field:Id
     @field:GeneratedValue(strategy = GenerationType.IDENTITY)
-    var id: Long? = null
+    var id: Long? = snapshotPokemonId
         protected set
 
     override val translations: List<SnapshotTestTranslation> get() = translationEntries
@@ -241,7 +270,9 @@ class SnapshotTestPokemon(
     )
 }
 
+// 실제 번역 테이블처럼 한 항목에 같은 언어의 번역 행이 둘 이상 생기지 않게 한다.
 @Entity
+@Table(uniqueConstraints = [UniqueConstraint(columnNames = ["pokemon_id", "localeCode"])])
 class SnapshotTestTranslation(
     override val localeCode: String,
     override var translatedName: String,
