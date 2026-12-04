@@ -1,7 +1,7 @@
 package com.pokebase.api.pokedex.pokemon.infrastructure
 
-import com.pokebase.api.pokedex.ability.domain.AbilityRepository
-import com.pokebase.api.pokedex.move.domain.MoveRepository
+import com.pokebase.api.pokedex.ability.domain.PokedexAbilityRepository
+import com.pokebase.api.pokedex.move.domain.PokedexMoveRepository
 import com.pokebase.api.pokedex.pokemon.domain.Pokemon
 import com.pokebase.api.pokedex.pokemon.domain.PokemonAbility
 import com.pokebase.api.pokedex.pokemon.domain.PokemonDefinition
@@ -9,7 +9,7 @@ import com.pokebase.api.pokedex.pokemon.domain.PokemonMove
 import com.pokebase.api.pokedex.pokemon.domain.PokemonRelation
 import com.pokebase.api.pokedex.pokemon.domain.PokemonRepository
 import com.pokebase.api.pokedex.pokemon.domain.PokemonType
-import com.pokebase.api.pokedex.reference.domain.TypeRepository
+import com.pokebase.api.pokedex.reference.domain.PokedexTypeRepository
 import com.pokebase.api.pokedex.version.domain.RosterResult
 import com.pokebase.api.pokedex.version.domain.VersionAbsence
 import com.pokebase.api.pokedex.version.infrastructure.VersionedEntryStoreFactory
@@ -22,9 +22,9 @@ import java.util.UUID
 @Transactional(readOnly = true)
 class JpaPokemonRepository(
     private val entityManager: EntityManager,
-    private val types: TypeRepository,
-    private val abilities: AbilityRepository,
-    private val moves: MoveRepository,
+    private val types: PokedexTypeRepository,
+    private val abilities: PokedexAbilityRepository,
+    private val moves: PokedexMoveRepository,
     stores: VersionedEntryStoreFactory,
 ) : PokemonRepository {
     private val store = stores.create(VersionAbsence.Kind.POKEMON, Pokemon::class.java, "pokemonKey")

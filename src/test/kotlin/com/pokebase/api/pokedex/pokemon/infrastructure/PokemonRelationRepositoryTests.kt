@@ -1,12 +1,12 @@
 package com.pokebase.api.pokedex.pokemon.infrastructure
 
 import com.pokebase.api.JpaIntegrationTest
-import com.pokebase.api.pokedex.ability.domain.Ability
-import com.pokebase.api.pokedex.ability.domain.AbilityRepository
-import com.pokebase.api.pokedex.ability.domain.AbilityTranslation
-import com.pokebase.api.pokedex.move.domain.Move
-import com.pokebase.api.pokedex.move.domain.MoveRepository
-import com.pokebase.api.pokedex.move.domain.MoveTranslation
+import com.pokebase.api.pokedex.ability.domain.PokedexAbility
+import com.pokebase.api.pokedex.ability.domain.PokedexAbilityRepository
+import com.pokebase.api.pokedex.ability.domain.PokedexAbilityTranslation
+import com.pokebase.api.pokedex.move.domain.PokedexMove
+import com.pokebase.api.pokedex.move.domain.PokedexMoveRepository
+import com.pokebase.api.pokedex.move.domain.PokedexMoveTranslation
 import com.pokebase.api.pokedex.pokemon.domain.Pokemon
 import com.pokebase.api.pokedex.pokemon.domain.PokemonAbility
 import com.pokebase.api.pokedex.pokemon.domain.PokemonAbilityRepository
@@ -17,12 +17,12 @@ import com.pokebase.api.pokedex.pokemon.domain.PokemonRepository
 import com.pokebase.api.pokedex.pokemon.domain.PokemonTranslation
 import com.pokebase.api.pokedex.pokemon.domain.PokemonType
 import com.pokebase.api.pokedex.pokemon.domain.PokemonTypeRepository
-import com.pokebase.api.pokedex.pokemon.domain.values.BaseStats
-import com.pokebase.api.pokedex.pokemon.domain.values.FormeCategory
+import com.pokebase.api.pokedex.pokemon.domain.values.PokemonBaseStats
+import com.pokebase.api.pokedex.pokemon.domain.values.PokemonFormCategory
 import com.pokebase.api.pokedex.pokemon.domain.values.NationalDexNumber
-import com.pokebase.api.pokedex.reference.domain.Type
-import com.pokebase.api.pokedex.reference.domain.TypeRepository
-import com.pokebase.api.pokedex.reference.domain.TypeTranslation
+import com.pokebase.api.pokedex.reference.domain.PokedexType
+import com.pokebase.api.pokedex.reference.domain.PokedexTypeRepository
+import com.pokebase.api.pokedex.reference.domain.PokedexTypeTranslation
 import com.pokebase.api.pokedex.version.domain.PokedexVersionRepository
 import com.pokebase.api.pokedex.version.pokedexVersion
 import jakarta.persistence.EntityManager
@@ -47,9 +47,9 @@ class PokemonRelationRepositoryTests @Autowired constructor(
     private val abilities: PokemonAbilityRepository,
     private val learnsets: PokemonMoveRepository,
     private val pokemons: PokemonRepository,
-    private val moves: MoveRepository,
-    private val abilityCatalog: AbilityRepository,
-    private val typeCatalog: TypeRepository,
+    private val moves: PokedexMoveRepository,
+    private val abilityCatalog: PokedexAbilityRepository,
+    private val typeCatalog: PokedexTypeRepository,
     private val versions: PokedexVersionRepository,
     private val entityManager: EntityManager,
     private val transaction: TransactionTemplate,
@@ -80,7 +80,7 @@ class PokemonRelationRepositoryTests @Autowired constructor(
     @Test
     fun `follows type changes and excludes types absent from the requested version`() {
         save(latest.id, types = { listOf(PokemonType(it, fire.typeKey, 1), PokemonType(it, flying.typeKey, 2)) })
-        typeCatalog.save(Type(fire.typeKey, child.id, listOf(TypeTranslation("en", "Old Fire"))))
+        typeCatalog.save(PokedexType(fire.typeKey, child.id, listOf(PokedexTypeTranslation("en", "Old Fire"))))
         typeCatalog.markAbsent(flying.typeKey, child.id)
 
         assertEquals(listOf("Old Fire"), typeNames(child.id))
@@ -389,28 +389,28 @@ class PokemonRelationRepositoryTests @Autowired constructor(
         types.findInVersion(key, versionId).map { typeCatalog.findInVersion(it.typeKey, versionId)?.nameIn("en") }
 
     private fun type(name: String) =
-        typeCatalog.save(Type(UUID.randomUUID(), latest.id, listOf(TypeTranslation("en", name))))
+        typeCatalog.save(PokedexType(UUID.randomUUID(), latest.id, listOf(PokedexTypeTranslation("en", name))))
 
     private fun ability() = abilityCatalog.save(
-        Ability(UUID.randomUUID(), latest.id, listOf(AbilityTranslation("en", "Blaze"))),
+        PokedexAbility(UUID.randomUUID(), latest.id, listOf(PokedexAbilityTranslation("en", "Blaze"))),
     )
 
     private fun move(versionId: UUID) = moves.save(newMove(UUID.randomUUID(), versionId))
 
-    private fun newMove(moveKey: UUID, versionId: UUID) = Move(
+    private fun newMove(moveKey: UUID, versionId: UUID) = PokedexMove(
         moveKey = moveKey,
         versionId = versionId,
-        translations = listOf(MoveTranslation("en", "Tackle")),
+        translations = listOf(PokedexMoveTranslation("en", "Tackle")),
         typeKey = fire.typeKey,
-        category = Move.Category.PHYSICAL,
+        category = PokedexMove.Category.PHYSICAL,
     )
 
     private fun pokemon(key: UUID, versionId: UUID) = Pokemon(
         pokemonKey = key,
         versionId = versionId,
         nationalDexNumber = NationalDexNumber(6),
-        baseStats = BaseStats(78, 84, 78, 109, 85, 100),
+        baseStats = PokemonBaseStats(78, 84, 78, 109, 85, 100),
         translations = listOf(PokemonTranslation("en", "Charizard")),
-        formeCategory = FormeCategory.BASE,
+        formeCategory = PokemonFormCategory.BASE,
     )
 }

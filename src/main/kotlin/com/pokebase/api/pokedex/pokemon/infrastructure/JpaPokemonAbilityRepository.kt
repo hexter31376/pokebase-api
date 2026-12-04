@@ -1,6 +1,6 @@
 package com.pokebase.api.pokedex.pokemon.infrastructure
 
-import com.pokebase.api.pokedex.ability.domain.AbilityRepository
+import com.pokebase.api.pokedex.ability.domain.PokedexAbilityRepository
 import com.pokebase.api.pokedex.pokemon.domain.PokemonAbility
 import com.pokebase.api.pokedex.pokemon.domain.PokemonAbilityRepository
 import com.pokebase.api.pokedex.pokemon.domain.PokemonRepository
@@ -14,7 +14,7 @@ import java.util.UUID
 class JpaPokemonAbilityRepository(
     private val entityManager: EntityManager,
     private val pokemons: PokemonRepository,
-    private val abilities: AbilityRepository,
+    private val abilities: PokedexAbilityRepository,
 ) : PokemonAbilityRepository {
     override fun findInVersion(pokemonKey: UUID, versionId: UUID): List<PokemonAbility> {
         val pokemon = pokemons.findInVersion(pokemonKey, versionId) ?: return emptyList()

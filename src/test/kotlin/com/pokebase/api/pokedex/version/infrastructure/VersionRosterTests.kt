@@ -1,26 +1,26 @@
 package com.pokebase.api.pokedex.version.infrastructure
 
 import com.pokebase.api.JpaIntegrationTest
-import com.pokebase.api.pokedex.ability.domain.Ability
-import com.pokebase.api.pokedex.ability.domain.AbilityRepository
-import com.pokebase.api.pokedex.ability.domain.AbilityTranslation
-import com.pokebase.api.pokedex.item.domain.Item
-import com.pokebase.api.pokedex.item.domain.ItemRepository
-import com.pokebase.api.pokedex.item.domain.ItemTranslation
-import com.pokebase.api.pokedex.item.domain.values.ItemCategory
-import com.pokebase.api.pokedex.move.domain.Move
-import com.pokebase.api.pokedex.move.domain.MoveRepository
-import com.pokebase.api.pokedex.move.domain.MoveTranslation
+import com.pokebase.api.pokedex.ability.domain.PokedexAbility
+import com.pokebase.api.pokedex.ability.domain.PokedexAbilityRepository
+import com.pokebase.api.pokedex.ability.domain.PokedexAbilityTranslation
+import com.pokebase.api.pokedex.item.domain.PokedexItem
+import com.pokebase.api.pokedex.item.domain.PokedexItemRepository
+import com.pokebase.api.pokedex.item.domain.PokedexItemTranslation
+import com.pokebase.api.pokedex.item.domain.values.PokedexItemCategory
+import com.pokebase.api.pokedex.move.domain.PokedexMove
+import com.pokebase.api.pokedex.move.domain.PokedexMoveRepository
+import com.pokebase.api.pokedex.move.domain.PokedexMoveTranslation
 import com.pokebase.api.pokedex.pokemon.definedWith
 import com.pokebase.api.pokedex.pokemon.domain.Pokemon
 import com.pokebase.api.pokedex.pokemon.domain.PokemonRepository
 import com.pokebase.api.pokedex.pokemon.domain.PokemonTranslation
-import com.pokebase.api.pokedex.pokemon.domain.values.BaseStats
-import com.pokebase.api.pokedex.pokemon.domain.values.FormeCategory
+import com.pokebase.api.pokedex.pokemon.domain.values.PokemonBaseStats
+import com.pokebase.api.pokedex.pokemon.domain.values.PokemonFormCategory
 import com.pokebase.api.pokedex.pokemon.domain.values.NationalDexNumber
-import com.pokebase.api.pokedex.reference.domain.Type
-import com.pokebase.api.pokedex.reference.domain.TypeRepository
-import com.pokebase.api.pokedex.reference.domain.TypeTranslation
+import com.pokebase.api.pokedex.reference.domain.PokedexType
+import com.pokebase.api.pokedex.reference.domain.PokedexTypeRepository
+import com.pokebase.api.pokedex.reference.domain.PokedexTypeTranslation
 import com.pokebase.api.pokedex.version.domain.PokedexVersionRepository
 import com.pokebase.api.pokedex.version.domain.RosterResult
 import com.pokebase.api.pokedex.version.pokedexVersion
@@ -37,10 +37,10 @@ import kotlin.test.assertNull
 @JpaIntegrationTest
 @Transactional
 class VersionRosterTests @Autowired constructor(
-    private val types: TypeRepository,
-    private val abilities: AbilityRepository,
-    private val moves: MoveRepository,
-    private val items: ItemRepository,
+    private val types: PokedexTypeRepository,
+    private val abilities: PokedexAbilityRepository,
+    private val moves: PokedexMoveRepository,
+    private val items: PokedexItemRepository,
     private val pokemons: PokemonRepository,
     private val versions: PokedexVersionRepository,
 ) {
@@ -127,7 +127,7 @@ class VersionRosterTests @Autowired constructor(
     fun `rejects saving into an old version what its rosters exclude`() {
         val fire = saveType("Fire")
         val fairy = saveType("Fairy")
-        val blaze = abilities.save(Ability(UUID.randomUUID(), latest.id, listOf(AbilityTranslation("en", "Blaze"))))
+        val blaze = abilities.save(PokedexAbility(UUID.randomUUID(), latest.id, listOf(PokedexAbilityTranslation("en", "Blaze"))))
         saveMove(kept, fire, latest.id)
         saveMove(future, fairy, latest.id)
         savePokemon(kept, fire, latest.id)
@@ -155,19 +155,19 @@ class VersionRosterTests @Autowired constructor(
     ) = RosterResult(markedAbsent, restored, undefined)
 
     private fun saveItems(versionId: UUID, vararg keys: UUID) = keys.forEach {
-        items.save(Item(it, versionId, ItemCategory.BERRY, listOf(ItemTranslation("en", "Berry"))))
+        items.save(PokedexItem(it, versionId, PokedexItemCategory.BERRY, listOf(PokedexItemTranslation("en", "Berry"))))
     }
 
     private fun saveType(name: String) =
-        types.save(Type(UUID.randomUUID(), latest.id, listOf(TypeTranslation("en", name)))).typeKey
+        types.save(PokedexType(UUID.randomUUID(), latest.id, listOf(PokedexTypeTranslation("en", name)))).typeKey
 
     private fun saveMove(key: UUID, typeKey: UUID, versionId: UUID) = moves.save(
-        Move(
+        PokedexMove(
             moveKey = key,
             versionId = versionId,
-            translations = listOf(MoveTranslation("en", "Move")),
+            translations = listOf(PokedexMoveTranslation("en", "PokedexMove")),
             typeKey = typeKey,
-            category = Move.Category.PHYSICAL,
+            category = PokedexMove.Category.PHYSICAL,
         ),
     )
 
@@ -176,9 +176,9 @@ class VersionRosterTests @Autowired constructor(
             pokemonKey = key,
             versionId = versionId,
             nationalDexNumber = NationalDexNumber(1),
-            baseStats = BaseStats(1, 1, 1, 1, 1, 1),
+            baseStats = PokemonBaseStats(1, 1, 1, 1, 1, 1),
             translations = listOf(PokemonTranslation("en", "Pokemon")),
-            formeCategory = FormeCategory.BASE,
+            formeCategory = PokemonFormCategory.BASE,
         ).definedWith(typeKey),
     )
 }
