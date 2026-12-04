@@ -11,6 +11,13 @@ import com.pokebase.api.pokedex.item.domain.values.PokedexItemCategory
 import com.pokebase.api.pokedex.move.domain.PokedexMove
 import com.pokebase.api.pokedex.move.domain.PokedexMoveRepository
 import com.pokebase.api.pokedex.move.domain.PokedexMoveTranslation
+import com.pokebase.api.pokedex.pokemon.definedWith
+import com.pokebase.api.pokedex.pokemon.domain.Pokemon
+import com.pokebase.api.pokedex.pokemon.domain.PokemonRepository
+import com.pokebase.api.pokedex.pokemon.domain.PokemonTranslation
+import com.pokebase.api.pokedex.pokemon.domain.values.PokemonBaseStats
+import com.pokebase.api.pokedex.pokemon.domain.values.PokemonFormCategory
+import com.pokebase.api.pokedex.pokemon.domain.values.NationalDexNumber
 import com.pokebase.api.pokedex.reference.domain.PokedexType
 import com.pokebase.api.pokedex.reference.domain.PokedexTypeRepository
 import com.pokebase.api.pokedex.reference.domain.PokedexTypeTranslation
@@ -34,6 +41,7 @@ class VersionRosterTests @Autowired constructor(
     private val abilities: PokedexAbilityRepository,
     private val moves: PokedexMoveRepository,
     private val items: PokedexItemRepository,
+    private val pokemons: PokemonRepository,
     private val versions: PokedexVersionRepository,
 ) {
     private val latest by lazy { versions.save(pokedexVersion("최신 기준")) }
@@ -122,15 +130,22 @@ class VersionRosterTests @Autowired constructor(
         val blaze = abilities.save(PokedexAbility(UUID.randomUUID(), latest.id, listOf(PokedexAbilityTranslation("en", "Blaze"))))
         saveMove(kept, fire, latest.id)
         saveMove(future, fairy, latest.id)
+        savePokemon(kept, fire, latest.id)
+        savePokemon(future, fairy, latest.id)
 
         types.applyRoster(setOf(fire), fourth.id)
         abilities.applyRoster(emptySet(), fourth.id)
         moves.applyRoster(setOf(kept), fourth.id)
+        pokemons.applyRoster(setOf(kept), fourth.id)
 
         assertNull(types.findInVersion(fairy, fourth.id))
         assertNull(abilities.findInVersion(blaze.abilityKey, fourth.id))
         assertNull(moves.findInVersion(future, fourth.id))
+        assertNull(pokemons.findInVersion(future, fourth.id))
+        assertFailsWith<InvalidDataAccessApiUsageException> { savePokemon(future, fire, fourth.id) }
+        assertFailsWith<InvalidDataAccessApiUsageException> { savePokemon(kept, fairy, fourth.id) }
         assertFailsWith<InvalidDataAccessApiUsageException> { saveMove(kept, fairy, fourth.id) }
+        savePokemon(kept, fire, fourth.id)
     }
 
     private fun result(
@@ -154,5 +169,16 @@ class VersionRosterTests @Autowired constructor(
             typeKey = typeKey,
             category = PokedexMove.Category.PHYSICAL,
         ),
+    )
+
+    private fun savePokemon(key: UUID, typeKey: UUID, versionId: UUID) = pokemons.save(
+        Pokemon(
+            pokemonKey = key,
+            versionId = versionId,
+            nationalDexNumber = NationalDexNumber(1),
+            baseStats = PokemonBaseStats(1, 1, 1, 1, 1, 1),
+            translations = listOf(PokemonTranslation("en", "Pokemon")),
+            formeCategory = PokemonFormCategory.BASE,
+        ).definedWith(typeKey),
     )
 }
