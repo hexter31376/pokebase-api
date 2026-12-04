@@ -3,7 +3,7 @@ package com.pokebase.api.pokedex.domain.translation
 import java.util.UUID
 
 // 한 언어의 번역 이름
-interface Translation<T : Translation<T>> {
+interface PokedexTranslation<T : PokedexTranslation<T>> {
     val locale: String
     val name: String
 
