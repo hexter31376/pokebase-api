@@ -1,12 +1,12 @@
 package com.pokebase.api.pokedex.version.infrastructure
 
 import com.pokebase.api.JpaIntegrationTest
-import com.pokebase.api.pokedex.ability.domain.Ability
-import com.pokebase.api.pokedex.ability.domain.AbilityRepository
-import com.pokebase.api.pokedex.ability.domain.AbilityTranslation
-import com.pokebase.api.pokedex.reference.domain.Type
-import com.pokebase.api.pokedex.reference.domain.TypeRepository
-import com.pokebase.api.pokedex.reference.domain.TypeTranslation
+import com.pokebase.api.pokedex.ability.domain.PokedexAbility
+import com.pokebase.api.pokedex.ability.domain.PokedexAbilityRepository
+import com.pokebase.api.pokedex.ability.domain.PokedexAbilityTranslation
+import com.pokebase.api.pokedex.reference.domain.PokedexType
+import com.pokebase.api.pokedex.reference.domain.PokedexTypeRepository
+import com.pokebase.api.pokedex.reference.domain.PokedexTypeTranslation
 import com.pokebase.api.pokedex.version.domain.PokedexVersionRepository
 import com.pokebase.api.pokedex.version.pokedexVersion
 import jakarta.persistence.EntityManager
@@ -23,8 +23,8 @@ import kotlin.test.assertNotNull
 @Transactional
 class VersionedEntryIdentityTests @Autowired constructor(
     private val versions: PokedexVersionRepository,
-    private val types: TypeRepository,
-    private val abilities: AbilityRepository,
+    private val types: PokedexTypeRepository,
+    private val abilities: PokedexAbilityRepository,
     private val entityManager: EntityManager,
 ) {
     private val key = UUID.randomUUID()
@@ -39,7 +39,7 @@ class VersionedEntryIdentityTests @Autowired constructor(
             if (clearContext) flushAndClear()
             assertFailsWith<InvalidDataAccessApiUsageException> { types.save(type(childId, "Child", stored.id)) }
             assertFailsWith<InvalidDataAccessApiUsageException> {
-                types.save(Type(UUID.randomUUID(), parentId, names("Other"), stored.id))
+                types.save(PokedexType(UUID.randomUUID(), parentId, names("Other"), stored.id))
             }
         }
 
@@ -66,7 +66,7 @@ class VersionedEntryIdentityTests @Autowired constructor(
         val createdAt = assertNotNull(stored.createdAt)
         val translatedAt = assertNotNull(stored.translations.single().createdAt)
 
-        val rebuilt = Type(key, parentId, names("Flame") + TypeTranslation("ko", "불꽃"), stored.id)
+        val rebuilt = PokedexType(key, parentId, names("Flame") + PokedexTypeTranslation("ko", "불꽃"), stored.id)
         val saved = types.save(rebuilt)
 
         assertEquals("Flame", saved.nameIn("en"))
@@ -79,12 +79,12 @@ class VersionedEntryIdentityTests @Autowired constructor(
     @Test
     fun `defines a child version from stored translations without changing the parent`() {
         val parent = abilities.save(
-            Ability(key, parentId, listOf(AbilityTranslation("en", "Blaze", "Powers up Fire moves."))),
+            PokedexAbility(key, parentId, listOf(PokedexAbilityTranslation("en", "Blaze", "Powers up Fire moves."))),
         )
         flushAndClear()
         val stored = assertNotNull(abilities.findById(parent.id))
 
-        val child = abilities.save(Ability(key, childId, stored.translations))
+        val child = abilities.save(PokedexAbility(key, childId, stored.translations))
         child.rename("en", "Child Blaze")
         child.changeDescription("en", "Changed")
         flushAndClear()
@@ -100,8 +100,8 @@ class VersionedEntryIdentityTests @Autowired constructor(
         entityManager.clear()
     }
 
-    private fun names(english: String) = listOf(TypeTranslation("en", english))
+    private fun names(english: String) = listOf(PokedexTypeTranslation("en", english))
 
     private fun type(versionId: UUID, english: String, id: UUID = UUID.randomUUID()) =
-        Type(key, versionId, names(english), id)
+        PokedexType(key, versionId, names(english), id)
 }

@@ -1,9 +1,14 @@
 package com.pokebase.api.pokedex.pokemon.domain
 
 import com.pokebase.api.common.domain.BaseEntity
-import com.pokebase.api.pokedex.domain.translation.Translation
-import com.pokebase.api.pokedex.domain.translation.TranslationRules
+import com.pokebase.api.pokedex.domain.translation.PokedexTranslation
+import com.pokebase.api.pokedex.domain.translation.PokedexTranslationRules
+import com.pokebase.api.pokedex.domain.translation.values.PokedexLocale
+import com.pokebase.api.pokedex.domain.translation.values.PokedexLocaleConverter
+import com.pokebase.api.pokedex.domain.translation.values.PokedexName
+import com.pokebase.api.pokedex.domain.translation.values.PokedexNameConverter
 import jakarta.persistence.Column
+import jakarta.persistence.Convert
 import jakarta.persistence.Entity
 import jakarta.persistence.Id
 import jakarta.persistence.Table
@@ -18,23 +23,27 @@ import java.util.UUID
 class PokemonTranslation(
     locale: String,
     name: String,
-) : BaseEntity(), Translation<PokemonTranslation> {
+) : BaseEntity(), PokedexTranslation<PokemonTranslation> {
     @field:Id
     var id: UUID = UUID.randomUUID()
         protected set
 
-    @field:Column(nullable = false, length = 2, updatable = false)
-    override var locale: String = TranslationRules.validLocale(locale)
-        protected set
+    @field:Column(name = "locale", nullable = false, length = 2, updatable = false)
+    @field:Convert(converter = PokedexLocaleConverter::class)
+    private var localeValue: PokedexLocale = PokedexLocale(locale)
 
-    @field:Column(nullable = false)
-    override var name: String = TranslationRules.validName(name)
-        protected set
+    override val locale: String get() = localeValue.value
+
+    @field:Column(name = "name", nullable = false)
+    @field:Convert(converter = PokedexNameConverter::class)
+    private var nameValue: PokedexName = PokedexName(name)
+
+    override val name: String get() = nameValue.value
 
     override fun copyFor(ownerId: UUID): PokemonTranslation =
-        PokemonTranslation(locale, name).also { it.id = TranslationRules.idOf(ownerId, locale) }
+        PokemonTranslation(locale, name).also { it.id = PokedexTranslationRules.idOf(ownerId, locale) }
 
     override fun rename(name: String) {
-        this.name = TranslationRules.validName(name)
+        nameValue = PokedexName(name)
     }
 }
