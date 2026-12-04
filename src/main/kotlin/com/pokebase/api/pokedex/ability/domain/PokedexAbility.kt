@@ -1,9 +1,9 @@
 package com.pokebase.api.pokedex.ability.domain
 
 import com.pokebase.api.common.domain.BaseEntity
-import com.pokebase.api.pokedex.domain.translation.Described
-import com.pokebase.api.pokedex.domain.translation.Translated
-import com.pokebase.api.pokedex.domain.translation.TranslationRules
+import com.pokebase.api.pokedex.domain.translation.DescribedPokedexEntry
+import com.pokebase.api.pokedex.domain.translation.TranslatedPokedexEntry
+import com.pokebase.api.pokedex.domain.translation.PokedexTranslationRules
 import jakarta.persistence.CascadeType
 import jakarta.persistence.Column
 import jakarta.persistence.Entity
@@ -20,12 +20,12 @@ import java.util.UUID
     name = "ability",
     uniqueConstraints = [UniqueConstraint(columnNames = ["ability_key", "version_id"])],
 )
-class Ability(
+class PokedexAbility(
     abilityKey: UUID,
     versionId: UUID,
-    translations: List<AbilityTranslation>,
+    translations: List<PokedexAbilityTranslation>,
     id: UUID = UUID.randomUUID(),
-) : BaseEntity(), Translated<AbilityTranslation>, Described<AbilityTranslation> {
+) : BaseEntity(), TranslatedPokedexEntry<PokedexAbilityTranslation>, DescribedPokedexEntry<PokedexAbilityTranslation> {
     // 버전 간 동일한 특성을 연결하는 내부 식별자
     @field:Column(name = "ability_key", nullable = false, updatable = false)
     var abilityKey: UUID = abilityKey
@@ -36,22 +36,26 @@ class Ability(
     var versionId: UUID = versionId
         protected set
 
+    init {
+        PokedexTranslationRules.validateTranslations(translations)
+    }
+
     // 이름과 효과 설명은 해당 버전에 귀속된다.
     @field:OneToMany(cascade = [CascadeType.ALL], orphanRemoval = true)
     @field:JoinColumn(name = "ability_id", nullable = false)
-    private var entries: MutableList<AbilityTranslation> = TranslationRules.validEntries(id, translations)
+    private var translationEntries: MutableList<PokedexAbilityTranslation> = translations.mapTo(mutableListOf()) { it.copyFor(id) }
 
     // 같은 트랜잭션에서 다시 추가하면 기존 행을 갱신하도록 삭제한 번역을 보관한다. 조회된 엔티티에서는 null이다.
     @field:Transient
-    private var removedEntries: List<AbilityTranslation>? = null
+    private var removedTranslations: List<PokedexAbilityTranslation>? = null
 
-    override val translations: List<AbilityTranslation> get() = entries.toList()
+    override val translations: List<PokedexAbilityTranslation> get() = translationEntries.toList()
 
-    override fun addTranslation(translation: AbilityTranslation) =
-        TranslationRules.add(id, entries, removedEntries.orEmpty(), translation)
+    override fun addTranslation(translation: PokedexAbilityTranslation) =
+        PokedexTranslationRules.add(id, translationEntries, removedTranslations.orEmpty(), translation)
 
     override fun removeTranslation(locale: String) {
-        removedEntries = removedEntries.orEmpty() + TranslationRules.remove(entries, locale)
+        removedTranslations = removedTranslations.orEmpty() + PokedexTranslationRules.remove(translationEntries, locale)
     }
 
     @field:Id

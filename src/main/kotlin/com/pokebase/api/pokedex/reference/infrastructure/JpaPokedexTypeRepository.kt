@@ -1,7 +1,7 @@
 package com.pokebase.api.pokedex.reference.infrastructure
 
-import com.pokebase.api.pokedex.reference.domain.Type
-import com.pokebase.api.pokedex.reference.domain.TypeRepository
+import com.pokebase.api.pokedex.reference.domain.PokedexType
+import com.pokebase.api.pokedex.reference.domain.PokedexTypeRepository
 import com.pokebase.api.pokedex.version.domain.RosterResult
 import com.pokebase.api.pokedex.version.domain.VersionAbsence
 import com.pokebase.api.pokedex.version.infrastructure.VersionedEntryStoreFactory
@@ -11,15 +11,15 @@ import java.util.UUID
 
 @Repository
 @Transactional(readOnly = true)
-class JpaTypeRepository(stores: VersionedEntryStoreFactory) : TypeRepository {
-    private val store = stores.create(VersionAbsence.Kind.TYPE, Type::class.java, "typeKey")
+class JpaPokedexTypeRepository(stores: VersionedEntryStoreFactory) : PokedexTypeRepository {
+    private val store = stores.create(VersionAbsence.Kind.TYPE, PokedexType::class.java, "typeKey")
 
     @Transactional
-    override fun save(type: Type): Type = store.save(type, type.typeKey, type.versionId)
+    override fun save(type: PokedexType): PokedexType = store.save(type, type.typeKey, type.versionId)
 
-    override fun findById(id: UUID): Type? = store.findById(id)
+    override fun findById(id: UUID): PokedexType? = store.findById(id)
 
-    override fun findInVersion(typeKey: UUID, versionId: UUID): Type? = store.findInVersion(typeKey, versionId)
+    override fun findInVersion(typeKey: UUID, versionId: UUID): PokedexType? = store.findInVersion(typeKey, versionId)
 
     override fun findExistingKeys(typeKeys: Set<UUID>, versionId: UUID): Set<UUID> =
         store.findExistingKeys(typeKeys, versionId)

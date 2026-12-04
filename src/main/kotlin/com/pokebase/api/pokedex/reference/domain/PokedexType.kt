@@ -1,8 +1,8 @@
 package com.pokebase.api.pokedex.reference.domain
 
 import com.pokebase.api.common.domain.BaseEntity
-import com.pokebase.api.pokedex.domain.translation.Translated
-import com.pokebase.api.pokedex.domain.translation.TranslationRules
+import com.pokebase.api.pokedex.domain.translation.TranslatedPokedexEntry
+import com.pokebase.api.pokedex.domain.translation.PokedexTranslationRules
 import jakarta.persistence.Column
 import jakarta.persistence.Entity
 import jakarta.persistence.CascadeType
@@ -19,12 +19,12 @@ import java.util.UUID
     name = "type",
     uniqueConstraints = [UniqueConstraint(columnNames = ["type_key", "version_id"])],
 )
-class Type(
+class PokedexType(
     typeKey: UUID,
     versionId: UUID,
-    translations: List<TypeTranslation>,
+    translations: List<PokedexTypeTranslation>,
     id: UUID = UUID.randomUUID(),
-) : BaseEntity(), Translated<TypeTranslation> {
+) : BaseEntity(), TranslatedPokedexEntry<PokedexTypeTranslation> {
     @field:Id
     var id: UUID = id
         protected set
@@ -39,21 +39,25 @@ class Type(
     var versionId: UUID = versionId
         protected set
 
+    init {
+        PokedexTranslationRules.validateTranslations(translations)
+    }
+
     // 타입의 한국어·영어·일본어 이름
     @field:OneToMany(cascade = [CascadeType.ALL], orphanRemoval = true)
     @field:JoinColumn(name = "type_id", nullable = false)
-    private var entries: MutableList<TypeTranslation> = TranslationRules.validEntries(id, translations)
+    private var translationEntries: MutableList<PokedexTypeTranslation> = translations.mapTo(mutableListOf()) { it.copyFor(id) }
 
     // 같은 트랜잭션에서 다시 추가하면 기존 행을 갱신하도록 삭제한 번역을 보관한다. 조회된 엔티티에서는 null이다.
     @field:Transient
-    private var removedEntries: List<TypeTranslation>? = null
+    private var removedTranslations: List<PokedexTypeTranslation>? = null
 
-    override val translations: List<TypeTranslation> get() = entries.toList()
+    override val translations: List<PokedexTypeTranslation> get() = translationEntries.toList()
 
-    override fun addTranslation(translation: TypeTranslation) =
-        TranslationRules.add(id, entries, removedEntries.orEmpty(), translation)
+    override fun addTranslation(translation: PokedexTypeTranslation) =
+        PokedexTranslationRules.add(id, translationEntries, removedTranslations.orEmpty(), translation)
 
     override fun removeTranslation(locale: String) {
-        removedEntries = removedEntries.orEmpty() + TranslationRules.remove(entries, locale)
+        removedTranslations = removedTranslations.orEmpty() + PokedexTranslationRules.remove(translationEntries, locale)
     }
 }

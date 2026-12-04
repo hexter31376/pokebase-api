@@ -3,14 +3,14 @@ package com.pokebase.api.pokedex.reference.domain
 import com.pokebase.api.pokedex.version.domain.RosterResult
 import java.util.UUID
 
-interface TypeRepository {
+interface PokedexTypeRepository {
     // 해당 버전에서 달라진 항목 전체를 저장한다. 변경 여부는 호출자가 판단한다.
-    fun save(type: Type): Type
+    fun save(type: PokedexType): PokedexType
 
-    fun findById(id: UUID): Type?
+    fun findById(id: UUID): PokedexType?
 
     // 요청 버전의 정보가 없으면 부모를 따라가며 조회하고, 없음으로 표시된 버전에서 멈춘다.
-    fun findInVersion(typeKey: UUID, versionId: UUID): Type?
+    fun findInVersion(typeKey: UUID, versionId: UUID): PokedexType?
 
     // 주어진 식별자 중 요청 버전에 존재하는 것만 반환한다.
     fun findExistingKeys(typeKeys: Set<UUID>, versionId: UUID): Set<UUID>

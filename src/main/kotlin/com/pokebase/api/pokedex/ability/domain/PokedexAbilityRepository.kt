@@ -3,14 +3,14 @@ package com.pokebase.api.pokedex.ability.domain
 import com.pokebase.api.pokedex.version.domain.RosterResult
 import java.util.UUID
 
-interface AbilityRepository {
+interface PokedexAbilityRepository {
     // 해당 버전에서 달라진 항목 전체를 저장한다. 변경 여부는 호출자가 판단한다.
-    fun save(ability: Ability): Ability
+    fun save(ability: PokedexAbility): PokedexAbility
 
-    fun findById(id: UUID): Ability?
+    fun findById(id: UUID): PokedexAbility?
 
     // 요청 버전의 정보가 없으면 부모를 따라가며 조회하고, 없음으로 표시된 버전에서 멈춘다.
-    fun findInVersion(abilityKey: UUID, versionId: UUID): Ability?
+    fun findInVersion(abilityKey: UUID, versionId: UUID): PokedexAbility?
 
     // 주어진 식별자 중 요청 버전에 존재하는 것만 반환한다.
     fun findExistingKeys(abilityKeys: Set<UUID>, versionId: UUID): Set<UUID>

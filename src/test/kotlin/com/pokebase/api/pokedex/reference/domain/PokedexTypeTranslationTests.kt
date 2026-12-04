@@ -11,21 +11,21 @@ import kotlin.test.assertNull
 
 @JpaIntegrationTest
 @Transactional
-class TypeTranslationTests @Autowired constructor(private val entityManager: EntityManager) {
+class PokedexTypeTranslationTests @Autowired constructor(private val entityManager: EntityManager) {
     @Test
     fun `persists translated names independently of caller collection`() {
         val names = mutableListOf(
-            TypeTranslation("en", "Fire"),
-            TypeTranslation("ko", "불꽃"),
-            TypeTranslation("ja", "ほのお"),
+            PokedexTypeTranslation("en", "Fire"),
+            PokedexTypeTranslation("ko", "불꽃"),
+            PokedexTypeTranslation("ja", "ほのお"),
         )
-        val type = Type(UUID.randomUUID(), UUID.randomUUID(), names)
+        val type = PokedexType(UUID.randomUUID(), UUID.randomUUID(), names)
         names.clear()
         entityManager.persist(type)
         entityManager.flush()
         entityManager.clear()
 
-        val loaded = entityManager.find(Type::class.java, type.id)
+        val loaded = entityManager.find(PokedexType::class.java, type.id)
         assertEquals("Fire", loaded.nameIn("en"))
         assertEquals("불꽃", loaded.nameIn("ko"))
         assertEquals("ほのお", loaded.nameIn("ja"))
@@ -34,7 +34,7 @@ class TypeTranslationTests @Autowired constructor(private val entityManager: Ent
 
     @Test
     fun `returns null for missing translation`() {
-        val type = Type(UUID.randomUUID(), UUID.randomUUID(), listOf(TypeTranslation("en", "Fire")))
+        val type = PokedexType(UUID.randomUUID(), UUID.randomUUID(), listOf(PokedexTypeTranslation("en", "Fire")))
         assertNull(type.nameIn("ko"))
         assertNull(type.nameIn("ja"))
     }
