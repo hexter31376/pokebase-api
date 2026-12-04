@@ -4,6 +4,7 @@ import java.util.UUID
 
 // 한 언어의 번역 이름
 interface PokedexTranslation<T : PokedexTranslation<T>> {
+
     val locale: String
     val name: String
 
