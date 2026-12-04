@@ -1,10 +1,17 @@
 package com.pokebase.api.pokedex.ability.domain
 
 import com.pokebase.api.common.domain.BaseEntity
-import com.pokebase.api.pokedex.domain.translation.TranslationDescription
 import com.pokebase.api.pokedex.domain.translation.PokedexTranslation
 import com.pokebase.api.pokedex.domain.translation.PokedexTranslationRules
+import com.pokebase.api.pokedex.domain.translation.TranslationDescription
+import com.pokebase.api.pokedex.domain.translation.values.PokedexDescription
+import com.pokebase.api.pokedex.domain.translation.values.PokedexDescriptionConverter
+import com.pokebase.api.pokedex.domain.translation.values.PokedexLocale
+import com.pokebase.api.pokedex.domain.translation.values.PokedexLocaleConverter
+import com.pokebase.api.pokedex.domain.translation.values.PokedexName
+import com.pokebase.api.pokedex.domain.translation.values.PokedexNameConverter
 import jakarta.persistence.Column
+import jakarta.persistence.Convert
 import jakarta.persistence.Entity
 import jakarta.persistence.Id
 import jakarta.persistence.Table
@@ -25,34 +32,32 @@ class PokedexAbilityTranslation(
     var id: UUID = UUID.randomUUID()
         protected set
 
-    @field:Column(nullable = false, length = 2, updatable = false)
-    override var locale: String = locale
-        protected set
+    @field:Column(name = "locale", nullable = false, length = 2, updatable = false)
+    @field:Convert(converter = PokedexLocaleConverter::class)
+    private var localeValue: PokedexLocale = PokedexLocale(locale)
 
-    @field:Column(nullable = false)
-    override var name: String = name
-        protected set
+    override val locale: String get() = localeValue.value
 
-    @field:Column(nullable = false, columnDefinition = "text")
-    override var description: String = description
-        protected set
+    @field:Column(name = "name", nullable = false)
+    @field:Convert(converter = PokedexNameConverter::class)
+    private var nameValue: PokedexName = PokedexName(name)
 
-    init {
-        PokedexTranslationRules.validateLocale(locale)
-        PokedexTranslationRules.validateName(name)
-        PokedexTranslationRules.validateDescription(description)
-    }
+    override val name: String get() = nameValue.value
+
+    @field:Column(name = "description", nullable = false, columnDefinition = "text")
+    @field:Convert(converter = PokedexDescriptionConverter::class)
+    private var descriptionValue: PokedexDescription = PokedexDescription(description)
+
+    override val description: String get() = descriptionValue.value
 
     override fun copyFor(ownerId: UUID): PokedexAbilityTranslation =
         PokedexAbilityTranslation(locale, name, description).also { it.id = PokedexTranslationRules.idOf(ownerId, locale) }
 
     override fun rename(name: String) {
-        PokedexTranslationRules.validateName(name)
-        this.name = name
+        nameValue = PokedexName(name)
     }
 
     override fun changeDescription(description: String) {
-        PokedexTranslationRules.validateDescription(description)
-        this.description = description
+        descriptionValue = PokedexDescription(description)
     }
 }

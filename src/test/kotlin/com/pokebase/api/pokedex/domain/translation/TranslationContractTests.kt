@@ -72,6 +72,7 @@ class TranslationContractTests {
         entity.rename("ko", "새 이름")
         assertEquals("새 이름", entity.nameIn("ko"))
         assertFailsWith<IllegalArgumentException> { entity.rename("ko", " ") }
+        assertEquals("새 이름", entity.nameIn("ko"))
         assertFailsWith<IllegalArgumentException> { entity.rename("ja", "名前") }
 
         assertFailsWith<IllegalArgumentException> { entity.removeTranslation("en") }
@@ -90,6 +91,7 @@ class TranslationContractTests {
         entity.changeDescription("en", "After")
         assertEquals("After", entity.descriptionIn("en"))
         assertFailsWith<IllegalArgumentException> { entity.changeDescription("en", " ") }
+        assertEquals("After", entity.descriptionIn("en"))
         assertFailsWith<IllegalArgumentException> { entity.changeDescription("ko", "설명") }
         entity.changeDescription("en", "")
         assertEquals("", entity.descriptionIn("en"))
