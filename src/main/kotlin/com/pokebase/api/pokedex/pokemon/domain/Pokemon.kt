@@ -1,10 +1,10 @@
 package com.pokebase.api.pokedex.pokemon.domain
 
 import com.pokebase.api.common.domain.BaseEntity
-import com.pokebase.api.pokedex.pokemon.domain.values.BaseStats
-import com.pokebase.api.pokedex.pokemon.domain.values.FormeCategory
-import com.pokebase.api.pokedex.domain.translation.Translated
-import com.pokebase.api.pokedex.domain.translation.TranslationRules
+import com.pokebase.api.pokedex.pokemon.domain.values.PokemonBaseStats
+import com.pokebase.api.pokedex.pokemon.domain.values.PokemonFormCategory
+import com.pokebase.api.pokedex.domain.translation.TranslatedPokedexEntry
+import com.pokebase.api.pokedex.domain.translation.PokedexTranslationRules
 import com.pokebase.api.pokedex.pokemon.domain.values.NationalDexNumber
 import com.pokebase.api.pokedex.pokemon.domain.values.PokemonColor
 import com.pokebase.api.pokedex.pokemon.domain.values.PokemonDimensions
@@ -36,15 +36,15 @@ class Pokemon(
     pokemonKey: UUID,
     versionId: UUID,
     nationalDexNumber: NationalDexNumber,
-    baseStats: BaseStats,
+    baseStats: PokemonBaseStats,
     translations: List<PokemonTranslation>,
     basePokemonKey: UUID? = null,
-    formeCategory: FormeCategory,
+    formeCategory: PokemonFormCategory,
     dimensions: PokemonDimensions = PokemonDimensions(),
     color: PokemonColor? = null,
     cosmeticForme: Boolean = false,
     id: UUID = UUID.randomUUID(),
-) : BaseEntity(), Translated<PokemonTranslation> {
+) : BaseEntity(), TranslatedPokedexEntry<PokemonTranslation> {
     // 버전이 달라도 같은 포켓몬·폼에 부여하는 내부 식별자. 폼이 다르면 별도 값이다.
     @field:Column(name = "pokemon_key", nullable = false, updatable = false)
     var pokemonKey: UUID = pokemonKey
@@ -62,7 +62,7 @@ class Pokemon(
 
     // 포켓몬 종족값
     @field:Embedded
-    var baseStats: BaseStats = baseStats
+    var baseStats: PokemonBaseStats = baseStats
         protected set
 
     // 파생 폼의 기본 포켓몬 식별자. 기본 폼 자체는 null이다.
@@ -73,7 +73,7 @@ class Pokemon(
     // 폼의 용도와 규칙을 검색하기 위한 제한된 분류
     @field:Enumerated(EnumType.STRING)
     @field:Column(name = "forme_category", nullable = false)
-    var formeCategory: FormeCategory = formeCategory
+    var formeCategory: PokemonFormCategory = formeCategory
         protected set
 
     // 포켓몬의 키와 몸무게
@@ -98,20 +98,24 @@ class Pokemon(
     var id: UUID = id
         protected set
 
+    init {
+        PokedexTranslationRules.validateTranslations(translations)
+    }
+
     @field:OneToMany(cascade = [CascadeType.ALL], orphanRemoval = true)
     @field:JoinColumn(name = "pokemon_id", nullable = false)
-    private var entries: MutableList<PokemonTranslation> = TranslationRules.validEntries(id, translations)
+    private var translationEntries: MutableList<PokemonTranslation> = translations.mapTo(mutableListOf()) { it.copyFor(id) }
 
     // 같은 트랜잭션에서 다시 추가하면 기존 행을 갱신하도록 삭제한 번역을 보관한다. 조회된 엔티티에서는 null이다.
     @field:Transient
-    private var removedEntries: List<PokemonTranslation>? = null
+    private var removedTranslations: List<PokemonTranslation>? = null
 
-    override val translations: List<PokemonTranslation> get() = entries.toList()
+    override val translations: List<PokemonTranslation> get() = translationEntries.toList()
 
     override fun addTranslation(translation: PokemonTranslation) =
-        TranslationRules.add(id, entries, removedEntries.orEmpty(), translation)
+        PokedexTranslationRules.add(id, translationEntries, removedTranslations.orEmpty(), translation)
 
     override fun removeTranslation(locale: String) {
-        removedEntries = removedEntries.orEmpty() + TranslationRules.remove(entries, locale)
+        removedTranslations = removedTranslations.orEmpty() + PokedexTranslationRules.remove(translationEntries, locale)
     }
 }

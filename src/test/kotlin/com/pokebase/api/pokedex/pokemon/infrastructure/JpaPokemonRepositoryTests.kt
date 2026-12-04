@@ -5,13 +5,13 @@ import com.pokebase.api.pokedex.pokemon.definedWith
 import com.pokebase.api.pokedex.pokemon.domain.PokemonTranslation
 import com.pokebase.api.pokedex.pokemon.domain.Pokemon
 import com.pokebase.api.pokedex.pokemon.domain.PokemonRepository
-import com.pokebase.api.pokedex.pokemon.domain.values.BaseStats
-import com.pokebase.api.pokedex.pokemon.domain.values.FormeCategory
+import com.pokebase.api.pokedex.pokemon.domain.values.PokemonBaseStats
+import com.pokebase.api.pokedex.pokemon.domain.values.PokemonFormCategory
 import com.pokebase.api.pokedex.pokemon.domain.values.NationalDexNumber
 import com.pokebase.api.pokedex.pokemon.domain.values.PokemonDimensions
-import com.pokebase.api.pokedex.reference.domain.Type
-import com.pokebase.api.pokedex.reference.domain.TypeRepository
-import com.pokebase.api.pokedex.reference.domain.TypeTranslation
+import com.pokebase.api.pokedex.reference.domain.PokedexType
+import com.pokebase.api.pokedex.reference.domain.PokedexTypeRepository
+import com.pokebase.api.pokedex.reference.domain.PokedexTypeTranslation
 import com.pokebase.api.pokedex.version.domain.PokedexVersion
 import com.pokebase.api.pokedex.version.domain.PokedexVersionRepository
 import com.pokebase.api.pokedex.version.pokedexVersion
@@ -29,7 +29,7 @@ import kotlin.test.assertNull
 @Transactional
 class JpaPokemonRepositoryTests @Autowired constructor(
     private val repository: PokemonRepository,
-    private val types: TypeRepository,
+    private val types: PokedexTypeRepository,
     private val versions: PokedexVersionRepository,
     private val entityManager: EntityManager,
 ) {
@@ -156,7 +156,7 @@ class JpaPokemonRepositoryTests @Autowired constructor(
     }
 
     private fun saveRootVersion() = versions.save(pokedexVersion("최신 기준")).also {
-        types.save(Type(typeKey, it.id, listOf(TypeTranslation("en", "Fire"))))
+        types.save(PokedexType(typeKey, it.id, listOf(PokedexTypeTranslation("en", "Fire"))))
     }
 
     private fun pokemon(
@@ -168,13 +168,13 @@ class JpaPokemonRepositoryTests @Autowired constructor(
         pokemonKey = key,
         versionId = versionId,
         nationalDexNumber = NationalDexNumber(6),
-        baseStats = BaseStats(78, 84, 78, 109, 85, speed),
+        baseStats = PokemonBaseStats(78, 84, 78, 109, 85, speed),
         translations = listOf(
             PokemonTranslation("en", "Charizard"),
             PokemonTranslation("ko", "리자몽"),
             PokemonTranslation("ja", "リザードン"),
         ),
-        formeCategory = FormeCategory.BASE,
+        formeCategory = PokemonFormCategory.BASE,
         dimensions = dimensions,
     )
 }

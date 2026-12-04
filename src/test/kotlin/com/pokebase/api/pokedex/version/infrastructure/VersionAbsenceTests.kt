@@ -1,19 +1,19 @@
 package com.pokebase.api.pokedex.version.infrastructure
 
 import com.pokebase.api.JpaIntegrationTest
-import com.pokebase.api.pokedex.ability.domain.Ability
-import com.pokebase.api.pokedex.ability.domain.AbilityRepository
-import com.pokebase.api.pokedex.ability.domain.AbilityTranslation
-import com.pokebase.api.pokedex.item.domain.Item
-import com.pokebase.api.pokedex.item.domain.ItemRepository
-import com.pokebase.api.pokedex.item.domain.ItemTranslation
-import com.pokebase.api.pokedex.item.domain.values.ItemCategory
-import com.pokebase.api.pokedex.move.domain.Move
-import com.pokebase.api.pokedex.move.domain.MoveRepository
-import com.pokebase.api.pokedex.move.domain.MoveTranslation
-import com.pokebase.api.pokedex.reference.domain.Type
-import com.pokebase.api.pokedex.reference.domain.TypeRepository
-import com.pokebase.api.pokedex.reference.domain.TypeTranslation
+import com.pokebase.api.pokedex.ability.domain.PokedexAbility
+import com.pokebase.api.pokedex.ability.domain.PokedexAbilityRepository
+import com.pokebase.api.pokedex.ability.domain.PokedexAbilityTranslation
+import com.pokebase.api.pokedex.item.domain.PokedexItem
+import com.pokebase.api.pokedex.item.domain.PokedexItemRepository
+import com.pokebase.api.pokedex.item.domain.PokedexItemTranslation
+import com.pokebase.api.pokedex.item.domain.values.PokedexItemCategory
+import com.pokebase.api.pokedex.move.domain.PokedexMove
+import com.pokebase.api.pokedex.move.domain.PokedexMoveRepository
+import com.pokebase.api.pokedex.move.domain.PokedexMoveTranslation
+import com.pokebase.api.pokedex.reference.domain.PokedexType
+import com.pokebase.api.pokedex.reference.domain.PokedexTypeRepository
+import com.pokebase.api.pokedex.reference.domain.PokedexTypeTranslation
 import com.pokebase.api.pokedex.version.domain.PokedexVersionRepository
 import com.pokebase.api.pokedex.version.pokedexVersion
 import org.springframework.beans.factory.annotation.Autowired
@@ -28,17 +28,17 @@ import kotlin.test.assertNull
 @JpaIntegrationTest
 @Transactional
 class VersionAbsenceTests @Autowired constructor(
-    private val moves: MoveRepository,
-    private val items: ItemRepository,
-    private val abilities: AbilityRepository,
-    private val types: TypeRepository,
+    private val moves: PokedexMoveRepository,
+    private val items: PokedexItemRepository,
+    private val abilities: PokedexAbilityRepository,
+    private val types: PokedexTypeRepository,
     private val versions: PokedexVersionRepository,
 ) {
     private val key = UUID.randomUUID()
     private val moveTypeKey = UUID.randomUUID()
     private val latest by lazy {
         versions.save(pokedexVersion("최신 기준")).also {
-            types.save(Type(moveTypeKey, it.id, listOf(TypeTranslation("en", "Normal"))))
+            types.save(PokedexType(moveTypeKey, it.id, listOf(PokedexTypeTranslation("en", "Normal"))))
         }
     }
     private val fourth by lazy { versions.save(pokedexVersion("4세대", latest.id)) }
@@ -146,21 +146,21 @@ class VersionAbsenceTests @Autowired constructor(
     }
 
     private fun type(versionId: UUID, name: String) =
-        Type(key, versionId, listOf(TypeTranslation("en", name)))
+        PokedexType(key, versionId, listOf(PokedexTypeTranslation("en", name)))
 
-    private fun ability(versionId: UUID, description: String) = Ability(
+    private fun ability(versionId: UUID, description: String) = PokedexAbility(
         key, versionId,
-        listOf(AbilityTranslation("en", "Blaze"), AbilityTranslation("ko", "맹화", description)),
+        listOf(PokedexAbilityTranslation("en", "Blaze"), PokedexAbilityTranslation("ko", "맹화", description)),
     )
 
-    private fun move(versionId: UUID) = Move(
+    private fun move(versionId: UUID) = PokedexMove(
         moveKey = key,
         versionId = versionId,
-        translations = listOf(MoveTranslation("en", "Tackle")),
+        translations = listOf(PokedexMoveTranslation("en", "Tackle")),
         typeKey = moveTypeKey,
-        category = Move.Category.PHYSICAL,
+        category = PokedexMove.Category.PHYSICAL,
     )
 
     private fun item(versionId: UUID) =
-        Item(key, versionId, ItemCategory.BERRY, listOf(ItemTranslation("en", "Berry")))
+        PokedexItem(key, versionId, PokedexItemCategory.BERRY, listOf(PokedexItemTranslation("en", "Berry")))
 }
