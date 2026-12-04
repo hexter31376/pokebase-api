@@ -7,8 +7,11 @@ import kotlin.test.assertFailsWith
 class PokedexVersionTests {
     @Test
     fun `accepts generation numbers and lowercase codes`() {
-        for (code in listOf("1", "4", "10", "champions", "champions-2", "gen4-pt", "0-beta", "a".repeat(50))) {
-            assertEquals(code, PokedexVersion(code, "버전").code)
+        for (pokedexVersionCode in listOf("1", "4", "10", "champions", "champions-2", "gen4-pt", "0-beta", "a".repeat(50))) {
+            assertEquals(
+                pokedexVersionCode,
+                PokedexVersion(pokedexVersionCode, "버전").pokedexVersionCode,
+            )
         }
     }
 
@@ -18,19 +21,21 @@ class PokedexVersionTests {
             "", " ", "4세대", "Champions", "gen 4", " 4", "4\n", "-4", "4-", "champions--2", "champions_2",
             "0", "04", "-1", "４", "a".repeat(51),
         )
-        for (code in malformed) {
-            assertFailsWith<IllegalArgumentException>(code) { PokedexVersion(code, "버전") }
+        for (malformedPokedexVersionCode in malformed) {
+            assertFailsWith<IllegalArgumentException>(malformedPokedexVersionCode) {
+                PokedexVersion(malformedPokedexVersionCode, "버전")
+            }
         }
     }
 
     @Test
     fun `renames only to a non-blank name`() {
-        val version = PokedexVersion("4", "4세대")
+        val pokedexVersion = PokedexVersion("4", "4세대")
 
-        version.rename("DP")
+        pokedexVersion.renameDisplayName("DP")
 
-        assertEquals("DP", version.name)
-        assertFailsWith<IllegalArgumentException> { version.rename(" ") }
-        assertEquals("DP", version.name)
+        assertEquals("DP", pokedexVersion.pokedexVersionDisplayName)
+        assertFailsWith<IllegalArgumentException> { pokedexVersion.renameDisplayName(" ") }
+        assertEquals("DP", pokedexVersion.pokedexVersionDisplayName)
     }
 }
