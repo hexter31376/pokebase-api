@@ -1,7 +1,7 @@
 package com.pokebase.api.pokedex.pokemon.domain
 
-import com.pokebase.api.pokedex.pokemon.domain.values.BaseStats
-import com.pokebase.api.pokedex.pokemon.domain.values.FormeCategory
+import com.pokebase.api.pokedex.pokemon.domain.values.PokemonBaseStats
+import com.pokebase.api.pokedex.pokemon.domain.values.PokemonFormCategory
 import com.pokebase.api.pokedex.pokemon.domain.values.NationalDexNumber
 import com.pokebase.api.pokedex.pokemon.domain.values.PokemonDimensions
 import java.util.UUID
@@ -11,7 +11,7 @@ import kotlin.test.assertFailsWith
 import kotlin.test.assertNull
 
 class PokemonDomainTests {
-    private val stats = BaseStats(78, 84, 78, 109, 85, 100)
+    private val stats = PokemonBaseStats(78, 84, 78, 109, 85, 100)
 
     @Test
     fun `keeps all translated names independently of caller collection`() {
@@ -38,10 +38,10 @@ class PokemonDomainTests {
     @Test
     fun `keeps searchable forme category`() {
         val pokemon = pokemon(
-            formeCategory = FormeCategory.REGIONAL,
+            formeCategory = PokemonFormCategory.REGIONAL,
         )
 
-        assertEquals(FormeCategory.REGIONAL, pokemon.formeCategory)
+        assertEquals(PokemonFormCategory.REGIONAL, pokemon.formeCategory)
     }
 
     @Test
@@ -102,17 +102,17 @@ class PokemonDomainTests {
         val from = UUID.randomUUID()
         val to = UUID.randomUUID()
         val versionId = UUID.randomUUID()
-        assertFailsWith<IllegalArgumentException> { Evolution(from, from, versionId, Evolution.Method.OTHER) }
-        assertFailsWith<IllegalArgumentException> { Evolution(from, to, versionId, Evolution.Method.LEVEL) }
-        assertFailsWith<IllegalArgumentException> { Evolution(from, to, versionId, Evolution.Method.USE_ITEM) }
-        assertFailsWith<IllegalArgumentException> { Evolution(from, to, versionId, Evolution.Method.LEVEL_MOVE) }
-        assertFailsWith<IllegalArgumentException> { Evolution(from, to, versionId, Evolution.Method.OTHER) }
+        assertFailsWith<IllegalArgumentException> { PokemonEvolution(from, from, versionId, PokemonEvolution.Method.OTHER) }
+        assertFailsWith<IllegalArgumentException> { PokemonEvolution(from, to, versionId, PokemonEvolution.Method.LEVEL) }
+        assertFailsWith<IllegalArgumentException> { PokemonEvolution(from, to, versionId, PokemonEvolution.Method.USE_ITEM) }
+        assertFailsWith<IllegalArgumentException> { PokemonEvolution(from, to, versionId, PokemonEvolution.Method.LEVEL_MOVE) }
+        assertFailsWith<IllegalArgumentException> { PokemonEvolution(from, to, versionId, PokemonEvolution.Method.OTHER) }
 
         val itemKey = UUID.randomUUID()
-        val evolution = Evolution(from, to, versionId, Evolution.Method.USE_ITEM, itemKey = itemKey)
+        val evolution = PokemonEvolution(from, to, versionId, PokemonEvolution.Method.USE_ITEM, itemKey = itemKey)
         assertEquals(itemKey, evolution.itemKey)
 
-        val otherEvolution = Evolution(from, to, versionId, Evolution.Method.OTHER, condition = "낮에 특정 장소에서 레벨업")
+        val otherEvolution = PokemonEvolution(from, to, versionId, PokemonEvolution.Method.OTHER, condition = "낮에 특정 장소에서 레벨업")
         assertEquals("낮에 특정 장소에서 레벨업", otherEvolution.condition)
     }
 
@@ -121,11 +121,11 @@ class PokemonDomainTests {
         val from = UUID.randomUUID()
         val to = UUID.randomUUID()
         val versionId = UUID.randomUUID()
-        assertFailsWith<IllegalArgumentException> { Evolution(from, to, versionId, Evolution.Method.LEVEL_HOLD) }
-        assertFailsWith<IllegalArgumentException> { Evolution(from, to, versionId, Evolution.Method.LEVEL_EXTRA) }
+        assertFailsWith<IllegalArgumentException> { PokemonEvolution(from, to, versionId, PokemonEvolution.Method.LEVEL_HOLD) }
+        assertFailsWith<IllegalArgumentException> { PokemonEvolution(from, to, versionId, PokemonEvolution.Method.LEVEL_EXTRA) }
         for (level in listOf(0, 101)) {
             assertFailsWith<IllegalArgumentException> {
-                Evolution(from, to, versionId, Evolution.Method.LEVEL, level = level)
+                PokemonEvolution(from, to, versionId, PokemonEvolution.Method.LEVEL, level = level)
             }
         }
     }
@@ -142,8 +142,8 @@ class PokemonDomainTests {
 
     @Test
     fun `checks the evolution region format`() {
-        fun evolution(region: String?) = Evolution(
-            UUID.randomUUID(), UUID.randomUUID(), UUID.randomUUID(), Evolution.Method.TRADE, region = region,
+        fun evolution(region: String?) = PokemonEvolution(
+            UUID.randomUUID(), UUID.randomUUID(), UUID.randomUUID(), PokemonEvolution.Method.TRADE, region = region,
         )
         assertEquals("alola", evolution("alola").region)
         assertNull(evolution(null).region)
@@ -154,7 +154,7 @@ class PokemonDomainTests {
 
     private fun pokemon(
         translations: List<PokemonTranslation> = listOf(PokemonTranslation("en", "Charizard")),
-        formeCategory: FormeCategory = FormeCategory.BASE,
+        formeCategory: PokemonFormCategory = PokemonFormCategory.BASE,
     ): Pokemon = Pokemon(
         pokemonKey = UUID.randomUUID(),
         versionId = UUID.randomUUID(),

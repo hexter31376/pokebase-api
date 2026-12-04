@@ -1,8 +1,8 @@
 package com.pokebase.api.common.domain
 
 import com.pokebase.api.JpaIntegrationTest
-import com.pokebase.api.pokedex.reference.domain.Type
-import com.pokebase.api.pokedex.reference.domain.TypeTranslation
+import com.pokebase.api.pokedex.reference.domain.PokedexType
+import com.pokebase.api.pokedex.reference.domain.PokedexTypeTranslation
 import com.pokebase.api.pokedex.version.domain.PokedexVersion
 import com.pokebase.api.pokedex.version.pokedexVersion
 import jakarta.persistence.EntityManager
@@ -37,7 +37,7 @@ class JpaAuditingTests @Autowired constructor(
     fun `records creation and modification times on entities and translations`() {
         clock.now = first
         val version = pokedexVersion("기준 버전")
-        val type = Type(UUID.randomUUID(), UUID.randomUUID(), listOf(TypeTranslation("en", "Fire"), TypeTranslation("ko", "불꽃")))
+        val type = PokedexType(UUID.randomUUID(), UUID.randomUUID(), listOf(PokedexTypeTranslation("en", "Fire"), PokedexTypeTranslation("ko", "불꽃")))
         assertNull(type.createdAt)
         entityManager.persist(version)
         entityManager.persist(type)
@@ -50,7 +50,7 @@ class JpaAuditingTests @Autowired constructor(
 
         clock.now = second
         entityManager.merge(pokedexVersion("수정된 버전", id = version.id))
-        val loaded = entityManager.find(Type::class.java, type.id)
+        val loaded = entityManager.find(PokedexType::class.java, type.id)
         loaded.rename("ko", "수정된 이름")
         entityManager.flush()
         entityManager.clear()
@@ -58,7 +58,7 @@ class JpaAuditingTests @Autowired constructor(
         val updatedVersion = entityManager.find(PokedexVersion::class.java, version.id)
         assertEquals(first, updatedVersion.createdAt)
         assertEquals(second, updatedVersion.updatedAt)
-        val updatedTranslation = entityManager.find(TypeTranslation::class.java, translationId)
+        val updatedTranslation = entityManager.find(PokedexTypeTranslation::class.java, translationId)
         assertEquals("수정된 이름", updatedTranslation.name)
         assertEquals(first, updatedTranslation.createdAt)
         assertEquals(second, updatedTranslation.updatedAt)
@@ -67,28 +67,28 @@ class JpaAuditingTests @Autowired constructor(
     @Test
     fun `cascades translation insertion orphan removal and owner deletion`() {
         clock.now = first
-        val type = Type(UUID.randomUUID(), UUID.randomUUID(), listOf(TypeTranslation("en", "Fire"), TypeTranslation("ko", "불꽃")))
+        val type = PokedexType(UUID.randomUUID(), UUID.randomUUID(), listOf(PokedexTypeTranslation("en", "Fire"), PokedexTypeTranslation("ko", "불꽃")))
         entityManager.persist(type)
         entityManager.flush()
         val englishId = type.translations.first { it.locale == "en" }.id
         val koreanId = type.translations.first { it.locale == "ko" }.id
         entityManager.clear()
 
-        val loaded = entityManager.find(Type::class.java, type.id)
+        val loaded = entityManager.find(PokedexType::class.java, type.id)
         assertFailsWith<IllegalArgumentException> { loaded.removeTranslation("en") }
-        assertFailsWith<IllegalArgumentException> { loaded.addTranslation(TypeTranslation("en", "Duplicate")) }
+        assertFailsWith<IllegalArgumentException> { loaded.addTranslation(PokedexTypeTranslation("en", "Duplicate")) }
         loaded.removeTranslation("ko")
-        loaded.addTranslation(TypeTranslation("ja", "ほのお"))
+        loaded.addTranslation(PokedexTypeTranslation("ja", "ほのお"))
         val japaneseId = loaded.translations.first { it.locale == "ja" }.id
         entityManager.flush()
         entityManager.clear()
-        assertNull(entityManager.find(TypeTranslation::class.java, koreanId))
-        assertNotNull(entityManager.find(TypeTranslation::class.java, japaneseId))
-        entityManager.remove(entityManager.find(Type::class.java, type.id))
+        assertNull(entityManager.find(PokedexTypeTranslation::class.java, koreanId))
+        assertNotNull(entityManager.find(PokedexTypeTranslation::class.java, japaneseId))
+        entityManager.remove(entityManager.find(PokedexType::class.java, type.id))
         entityManager.flush()
         entityManager.clear()
-        assertNull(entityManager.find(TypeTranslation::class.java, englishId))
-        assertNull(entityManager.find(TypeTranslation::class.java, japaneseId))
+        assertNull(entityManager.find(PokedexTypeTranslation::class.java, englishId))
+        assertNull(entityManager.find(PokedexTypeTranslation::class.java, japaneseId))
     }
 
     class TestClock : Clock() {

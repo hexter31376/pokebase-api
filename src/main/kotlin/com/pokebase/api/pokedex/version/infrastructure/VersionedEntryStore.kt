@@ -1,6 +1,6 @@
 package com.pokebase.api.pokedex.version.infrastructure
 
-import com.pokebase.api.pokedex.domain.translation.Translated
+import com.pokebase.api.pokedex.domain.translation.TranslatedPokedexEntry
 import com.pokebase.api.pokedex.domain.translation.findIn
 import com.pokebase.api.pokedex.version.domain.RosterResult
 import com.pokebase.api.pokedex.version.domain.VersionAbsence
@@ -11,7 +11,7 @@ import org.springframework.stereotype.Component
 import java.util.UUID
 
 // 버전별로 정의하는 항목의 저장·조회를 공유한다. 저장소가 상속 대신 조합해서 사용하며, 트랜잭션은 저장소가 관리한다.
-class VersionedEntryStore<T : Translated<*>>(
+class VersionedEntryStore<T : TranslatedPokedexEntry<*>>(
     private val entityManager: EntityManager,
     private val inheritance: VersionInheritance,
     private val absences: VersionAbsenceRepository,
@@ -35,7 +35,7 @@ class VersionedEntryStore<T : Translated<*>>(
 
     fun findById(id: UUID): T? =
         entityManager.createQuery(
-            "select e from $entityName e left join fetch e.entries where e.id = :id",
+            "select e from $entityName e left join fetch e.translationEntries where e.id = :id",
             entityType,
         )
             .setParameter("id", id)
@@ -121,7 +121,7 @@ class VersionedEntryStore<T : Translated<*>>(
 
     private fun findDefinition(entryKey: UUID, versionId: UUID): T? =
         entityManager.createQuery(
-            "select e from $entityName e left join fetch e.entries " +
+            "select e from $entityName e left join fetch e.translationEntries " +
                 "where e.$keyAttribute = :key and e.versionId = :versionId",
             entityType,
         )
@@ -157,6 +157,6 @@ class VersionedEntryStoreFactory(
     private val inheritance: VersionInheritance,
     private val absences: VersionAbsenceRepository,
 ) {
-    fun <T : Translated<*>> create(kind: VersionAbsence.Kind, entityType: Class<T>, keyAttribute: String) =
+    fun <T : TranslatedPokedexEntry<*>> create(kind: VersionAbsence.Kind, entityType: Class<T>, keyAttribute: String) =
         VersionedEntryStore(entityManager, inheritance, absences, kind, entityType, keyAttribute)
 }

@@ -1,24 +1,24 @@
 package com.pokebase.api.pokedex.domain.translation
 
 import com.pokebase.api.JpaIntegrationTest
-import com.pokebase.api.pokedex.item.domain.Item
-import com.pokebase.api.pokedex.item.domain.ItemRepository
-import com.pokebase.api.pokedex.item.domain.ItemTranslation
-import com.pokebase.api.pokedex.item.domain.values.ItemCategory
-import com.pokebase.api.pokedex.move.domain.Move
-import com.pokebase.api.pokedex.move.domain.MoveRepository
-import com.pokebase.api.pokedex.move.domain.MoveTranslation
+import com.pokebase.api.pokedex.item.domain.PokedexItem
+import com.pokebase.api.pokedex.item.domain.PokedexItemRepository
+import com.pokebase.api.pokedex.item.domain.PokedexItemTranslation
+import com.pokebase.api.pokedex.item.domain.values.PokedexItemCategory
+import com.pokebase.api.pokedex.move.domain.PokedexMove
+import com.pokebase.api.pokedex.move.domain.PokedexMoveRepository
+import com.pokebase.api.pokedex.move.domain.PokedexMoveTranslation
 import com.pokebase.api.pokedex.pokemon.definedWith
 import com.pokebase.api.pokedex.pokemon.domain.Pokemon
 import com.pokebase.api.pokedex.pokemon.domain.PokemonRepository
 import com.pokebase.api.pokedex.pokemon.domain.PokemonTranslation
 import com.pokebase.api.pokedex.pokemon.domain.PokemonType
-import com.pokebase.api.pokedex.pokemon.domain.values.BaseStats
-import com.pokebase.api.pokedex.pokemon.domain.values.FormeCategory
+import com.pokebase.api.pokedex.pokemon.domain.values.PokemonBaseStats
+import com.pokebase.api.pokedex.pokemon.domain.values.PokemonFormCategory
 import com.pokebase.api.pokedex.pokemon.domain.values.NationalDexNumber
-import com.pokebase.api.pokedex.reference.domain.Type
-import com.pokebase.api.pokedex.reference.domain.TypeRepository
-import com.pokebase.api.pokedex.reference.domain.TypeTranslation
+import com.pokebase.api.pokedex.reference.domain.PokedexType
+import com.pokebase.api.pokedex.reference.domain.PokedexTypeRepository
+import com.pokebase.api.pokedex.reference.domain.PokedexTypeTranslation
 import com.pokebase.api.pokedex.version.domain.PokedexVersionRepository
 import com.pokebase.api.pokedex.version.pokedexVersion
 import jakarta.persistence.EntityManager
@@ -35,10 +35,10 @@ import kotlin.test.assertNull
 // 호출자의 트랜잭션 경계가 결과를 바꾸지 않는지 확인하므로 테스트 전체를 트랜잭션으로 감싸지 않는다.
 @JpaIntegrationTest
 class TranslationPersistenceTests @Autowired constructor(
-    private val items: ItemRepository,
-    private val moves: MoveRepository,
+    private val items: PokedexItemRepository,
+    private val moves: PokedexMoveRepository,
     private val pokemons: PokemonRepository,
-    private val types: TypeRepository,
+    private val types: PokedexTypeRepository,
     private val versions: PokedexVersionRepository,
     private val entityManager: EntityManager,
     private val transaction: TransactionTemplate,
@@ -65,9 +65,9 @@ class TranslationPersistenceTests @Autowired constructor(
         val version = saveRootVersion()
         val original = items.save(item(version.id))
         items.save(
-            Item(
-                original.itemKey, version.id, ItemCategory.BERRY,
-                listOf(ItemTranslation("en", "New berry", "Effect"), ItemTranslation("ja", "きのみ")),
+            PokedexItem(
+                original.itemKey, version.id, PokedexItemCategory.BERRY,
+                listOf(PokedexItemTranslation("en", "New berry", "Effect"), PokedexItemTranslation("ja", "きのみ")),
                 original.id,
             ),
         )
@@ -79,7 +79,7 @@ class TranslationPersistenceTests @Autowired constructor(
         assertNull(saved.nameIn("ko"))
         assertEquals(
             original.translations.first { it.locale == "en" }.createdAt,
-            transaction.execute { entityManager.find(Item::class.java, original.id).translations.first { it.locale == "en" }.createdAt },
+            transaction.execute { entityManager.find(PokedexItem::class.java, original.id).translations.first { it.locale == "en" }.createdAt },
         )
     }
 
@@ -90,7 +90,7 @@ class TranslationPersistenceTests @Autowired constructor(
         transaction.executeWithoutResult {
             val managed = assertNotNull(items.findById(item.id))
             managed.removeTranslation("ko")
-            managed.addTranslation(ItemTranslation("ko", "새 열매", "새 효과"))
+            managed.addTranslation(PokedexItemTranslation("ko", "새 열매", "새 효과"))
         }
 
         val replaced = assertNotNull(items.findById(item.id))
@@ -107,7 +107,7 @@ class TranslationPersistenceTests @Autowired constructor(
             val managed = assertNotNull(items.findById(item.id))
             managed.removeTranslation("ko")
             entityManager.flush()
-            managed.addTranslation(ItemTranslation("ko", "새 열매"))
+            managed.addTranslation(PokedexItemTranslation("ko", "새 열매"))
         }
 
         assertEquals("새 열매", items.findById(item.id)?.nameIn("ko"))
@@ -118,12 +118,12 @@ class TranslationPersistenceTests @Autowired constructor(
         val version = saveRootVersion()
         val pokemon = pokemons.save(pokemon(version.id).definedWith(typeKey))
         val type = types.save(
-            Type(UUID.randomUUID(), version.id, listOf(TypeTranslation("en", "Fire"), TypeTranslation("ko", "불꽃"))),
+            PokedexType(UUID.randomUUID(), version.id, listOf(PokedexTypeTranslation("en", "Fire"), PokedexTypeTranslation("ko", "불꽃"))),
         )
         transaction.executeWithoutResult {
-            val managedType = entityManager.find(Type::class.java, type.id)
+            val managedType = entityManager.find(PokedexType::class.java, type.id)
             managedType.removeTranslation("ko")
-            managedType.addTranslation(TypeTranslation("ko", "불"))
+            managedType.addTranslation(PokedexTypeTranslation("ko", "불"))
             val managedPokemon = assertNotNull(pokemons.findById(pokemon.id))
             managedPokemon.removeTranslation("ko")
             managedPokemon.addTranslation(PokemonTranslation("ko", "새 이름"))
@@ -165,28 +165,28 @@ class TranslationPersistenceTests @Autowired constructor(
     }
 
     private fun saveRootVersion() = versions.save(pokedexVersion("최신 기준")).also {
-        types.save(Type(typeKey, it.id, listOf(TypeTranslation("en", "Normal"))))
+        types.save(PokedexType(typeKey, it.id, listOf(PokedexTypeTranslation("en", "Normal"))))
     }
 
-    private fun item(versionId: UUID) = Item(
-        UUID.randomUUID(), versionId, ItemCategory.BERRY,
-        listOf(ItemTranslation("en", "Berry"), ItemTranslation("ko", "열매", "효과")),
+    private fun item(versionId: UUID) = PokedexItem(
+        UUID.randomUUID(), versionId, PokedexItemCategory.BERRY,
+        listOf(PokedexItemTranslation("en", "Berry"), PokedexItemTranslation("ko", "열매", "효과")),
     )
 
-    private fun move(versionId: UUID) = Move(
+    private fun move(versionId: UUID) = PokedexMove(
         moveKey = UUID.randomUUID(),
         versionId = versionId,
-        translations = listOf(MoveTranslation("en", "Tackle")),
+        translations = listOf(PokedexMoveTranslation("en", "Tackle")),
         typeKey = typeKey,
-        category = Move.Category.PHYSICAL,
+        category = PokedexMove.Category.PHYSICAL,
     )
 
     private fun pokemon(versionId: UUID) = Pokemon(
         pokemonKey = UUID.randomUUID(),
         versionId = versionId,
         nationalDexNumber = NationalDexNumber(6),
-        baseStats = BaseStats(78, 84, 78, 109, 85, 100),
+        baseStats = PokemonBaseStats(78, 84, 78, 109, 85, 100),
         translations = listOf(PokemonTranslation("en", "Charizard"), PokemonTranslation("ko", "리자몽")),
-        formeCategory = FormeCategory.BASE,
+        formeCategory = PokemonFormCategory.BASE,
     )
 }

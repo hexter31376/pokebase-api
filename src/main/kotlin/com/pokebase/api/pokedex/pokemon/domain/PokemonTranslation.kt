@@ -1,8 +1,8 @@
 package com.pokebase.api.pokedex.pokemon.domain
 
 import com.pokebase.api.common.domain.BaseEntity
-import com.pokebase.api.pokedex.domain.translation.Translation
-import com.pokebase.api.pokedex.domain.translation.TranslationRules
+import com.pokebase.api.pokedex.domain.translation.PokedexTranslation
+import com.pokebase.api.pokedex.domain.translation.PokedexTranslationRules
 import jakarta.persistence.Column
 import jakarta.persistence.Entity
 import jakarta.persistence.Id
@@ -18,7 +18,7 @@ import java.util.UUID
 class PokemonTranslation(
     locale: String,
     name: String,
-) : BaseEntity(), Translation<PokemonTranslation> {
+) : BaseEntity(), PokedexTranslation<PokemonTranslation> {
     @field:Id
     var id: UUID = UUID.randomUUID()
         protected set
@@ -32,15 +32,15 @@ class PokemonTranslation(
         protected set
 
     init {
-        TranslationRules.validateLocale(locale)
-        TranslationRules.validateName(name)
+        PokedexTranslationRules.validateLocale(locale)
+        PokedexTranslationRules.validateName(name)
     }
 
     override fun copyFor(ownerId: UUID): PokemonTranslation =
-        PokemonTranslation(locale, name).also { it.id = TranslationRules.idOf(ownerId, locale) }
+        PokemonTranslation(locale, name).also { it.id = PokedexTranslationRules.idOf(ownerId, locale) }
 
     override fun rename(name: String) {
-        TranslationRules.validateName(name)
+        PokedexTranslationRules.validateName(name)
         this.name = name
     }
 }

@@ -1,6 +1,6 @@
 package com.pokebase.api.pokedex.pokemon.infrastructure
 
-import com.pokebase.api.pokedex.move.domain.MoveRepository
+import com.pokebase.api.pokedex.move.domain.PokedexMoveRepository
 import com.pokebase.api.pokedex.pokemon.domain.PokemonMove
 import com.pokebase.api.pokedex.pokemon.domain.PokemonMoveRepository
 import com.pokebase.api.pokedex.pokemon.domain.PokemonRepository
@@ -14,7 +14,7 @@ import java.util.UUID
 class JpaPokemonMoveRepository(
     private val entityManager: EntityManager,
     private val pokemons: PokemonRepository,
-    private val moves: MoveRepository,
+    private val moves: PokedexMoveRepository,
 ) : PokemonMoveRepository {
     override fun findInVersion(pokemonKey: UUID, versionId: UUID): List<PokemonMove> {
         val pokemon = pokemons.findInVersion(pokemonKey, versionId) ?: return emptyList()

@@ -2,9 +2,9 @@ package com.pokebase.api.pokedex.version.infrastructure
 
 import com.pokebase.api.ConcurrentTransactions
 import com.pokebase.api.JpaIntegrationTest
-import com.pokebase.api.pokedex.reference.domain.Type
-import com.pokebase.api.pokedex.reference.domain.TypeRepository
-import com.pokebase.api.pokedex.reference.domain.TypeTranslation
+import com.pokebase.api.pokedex.reference.domain.PokedexType
+import com.pokebase.api.pokedex.reference.domain.PokedexTypeRepository
+import com.pokebase.api.pokedex.reference.domain.PokedexTypeTranslation
 import com.pokebase.api.pokedex.version.domain.PokedexVersionRepository
 import com.pokebase.api.pokedex.version.pokedexVersion
 import org.springframework.beans.factory.annotation.Autowired
@@ -20,7 +20,7 @@ import kotlin.test.assertTrue
 @JpaIntegrationTest
 class VersionedEntryConcurrencyTests @Autowired constructor(
     private val versions: PokedexVersionRepository,
-    private val types: TypeRepository,
+    private val types: PokedexTypeRepository,
     transactionManager: PlatformTransactionManager,
 ) {
     private val concurrent = ConcurrentTransactions(transactionManager)
@@ -95,5 +95,5 @@ class VersionedEntryConcurrencyTests @Autowired constructor(
         assertIs<InvalidDataAccessApiUsageException>(outcome.secondFailure)
     }
 
-    private fun type(versionId: UUID) = Type(key, versionId, listOf(TypeTranslation("en", "Fire")))
+    private fun type(versionId: UUID) = PokedexType(key, versionId, listOf(PokedexTypeTranslation("en", "Fire")))
 }
