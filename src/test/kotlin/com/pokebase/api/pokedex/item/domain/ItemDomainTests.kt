@@ -15,7 +15,7 @@ class ItemDomainTests {
 
         assertEquals("Berry", item.nameIn("en"))
         assertEquals(1, item.translations.size)
-        assertNull(item.descriptionIn("en"))
+        assertEquals("", item.descriptionIn("en"))
         assertNull(item.nameIn("ko"))
         assertNull(item.descriptionIn("ja"))
     }

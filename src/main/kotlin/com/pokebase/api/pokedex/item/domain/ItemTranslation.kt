@@ -19,32 +19,40 @@ import java.util.UUID
 class ItemTranslation(
     locale: String,
     name: String,
-    description: String? = null,
+    description: String = "",
 ) : BaseEntity(), Translation<ItemTranslation>, Describable {
     @field:Id
     var id: UUID = UUID.randomUUID()
         protected set
 
     @field:Column(nullable = false, length = 2, updatable = false)
-    override var locale: String = TranslationRules.validLocale(locale)
+    override var locale: String = locale
         protected set
 
     @field:Column(nullable = false)
-    override var name: String = TranslationRules.validName(name)
+    override var name: String = name
         protected set
 
-    @field:Column(columnDefinition = "text")
-    override var description: String? = TranslationRules.validDescription(description)
+    @field:Column(nullable = false, columnDefinition = "text")
+    override var description: String = description
         protected set
+
+    init {
+        TranslationRules.validateLocale(locale)
+        TranslationRules.validateName(name)
+        TranslationRules.validateDescription(description)
+    }
 
     override fun copyFor(ownerId: UUID): ItemTranslation =
         ItemTranslation(locale, name, description).also { it.id = TranslationRules.idOf(ownerId, locale) }
 
     override fun rename(name: String) {
-        this.name = TranslationRules.validName(name)
+        TranslationRules.validateName(name)
+        this.name = name
     }
 
-    override fun changeDescription(description: String?) {
-        this.description = TranslationRules.validDescription(description)
+    override fun changeDescription(description: String) {
+        TranslationRules.validateDescription(description)
+        this.description = description
     }
 }

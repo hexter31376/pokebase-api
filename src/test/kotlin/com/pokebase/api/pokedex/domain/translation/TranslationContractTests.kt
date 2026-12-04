@@ -81,7 +81,7 @@ class TranslationContractTests {
     }
 
     private fun <T> assertDescribed(
-        translation: (String, String, String?) -> T,
+        translation: (String, String, String) -> T,
         owner: (List<T>) -> Described<T>,
     ) where T : Translation<T>, T : Describable {
         assertFailsWith<IllegalArgumentException> { translation("en", "Name", " ") }
@@ -91,8 +91,8 @@ class TranslationContractTests {
         assertEquals("After", entity.descriptionIn("en"))
         assertFailsWith<IllegalArgumentException> { entity.changeDescription("en", " ") }
         assertFailsWith<IllegalArgumentException> { entity.changeDescription("ko", "설명") }
-        entity.changeDescription("en", null)
-        assertNull(entity.descriptionIn("en"))
+        entity.changeDescription("en", "")
+        assertEquals("", entity.descriptionIn("en"))
     }
 
     private fun ability(translations: List<AbilityTranslation>) =

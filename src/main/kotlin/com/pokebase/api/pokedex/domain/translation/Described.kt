@@ -6,6 +6,6 @@ interface Described<T> where T : Translation<T>, T : Describable {
 
     fun descriptionIn(locale: String): String? = translations.findIn(locale)?.description
 
-    fun changeDescription(locale: String, description: String?) =
+    fun changeDescription(locale: String, description: String) =
         translations.requireIn(locale).changeDescription(description)
 }

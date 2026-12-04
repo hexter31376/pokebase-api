@@ -44,10 +44,14 @@ class Move(
     var versionId: UUID = versionId
         protected set
 
+    init {
+        TranslationRules.validateTranslations(translations)
+    }
+
     // 이름과 설명은 기술의 버전별 정보에 속한다.
     @field:OneToMany(cascade = [CascadeType.ALL], orphanRemoval = true)
     @field:JoinColumn(name = "move_id", nullable = false)
-    private var entries: MutableList<MoveTranslation> = TranslationRules.validEntries(id, translations)
+    private var entries: MutableList<MoveTranslation> = translations.mapTo(mutableListOf()) { it.copyFor(id) }
 
     // 같은 트랜잭션에서 다시 추가하면 기존 행을 갱신하도록 삭제한 번역을 보관한다. 조회된 엔티티에서는 null이다.
     @field:Transient

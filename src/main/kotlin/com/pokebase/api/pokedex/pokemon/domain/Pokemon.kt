@@ -98,9 +98,13 @@ class Pokemon(
     var id: UUID = id
         protected set
 
+    init {
+        TranslationRules.validateTranslations(translations)
+    }
+
     @field:OneToMany(cascade = [CascadeType.ALL], orphanRemoval = true)
     @field:JoinColumn(name = "pokemon_id", nullable = false)
-    private var entries: MutableList<PokemonTranslation> = TranslationRules.validEntries(id, translations)
+    private var entries: MutableList<PokemonTranslation> = translations.mapTo(mutableListOf()) { it.copyFor(id) }
 
     // 같은 트랜잭션에서 다시 추가하면 기존 행을 갱신하도록 삭제한 번역을 보관한다. 조회된 엔티티에서는 null이다.
     @field:Transient

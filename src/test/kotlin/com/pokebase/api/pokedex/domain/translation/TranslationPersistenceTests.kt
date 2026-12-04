@@ -149,6 +149,21 @@ class TranslationPersistenceTests @Autowired constructor(
         }
     }
 
+    @Test
+    fun `persists empty descriptions and keeps missing translations distinct`() {
+        val version = saveRootVersion()
+        val savedItem = items.save(item(version.id))
+        val savedMove = moves.save(move(version.id))
+        transaction.executeWithoutResult {
+            assertNotNull(items.findById(savedItem.id)).changeDescription("ko", "")
+        }
+
+        assertEquals("", items.findById(savedItem.id)?.descriptionIn("en"))
+        assertEquals("", items.findById(savedItem.id)?.descriptionIn("ko"))
+        assertEquals("", moves.findById(savedMove.id)?.descriptionIn("en"))
+        assertNull(items.findById(savedItem.id)?.descriptionIn("ja"))
+    }
+
     private fun saveRootVersion() = versions.save(pokedexVersion("최신 기준")).also {
         types.save(Type(typeKey, it.id, listOf(TypeTranslation("en", "Normal"))))
     }

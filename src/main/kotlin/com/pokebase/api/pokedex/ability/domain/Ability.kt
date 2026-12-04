@@ -36,10 +36,14 @@ class Ability(
     var versionId: UUID = versionId
         protected set
 
+    init {
+        TranslationRules.validateTranslations(translations)
+    }
+
     // 이름과 효과 설명은 해당 버전에 귀속된다.
     @field:OneToMany(cascade = [CascadeType.ALL], orphanRemoval = true)
     @field:JoinColumn(name = "ability_id", nullable = false)
-    private var entries: MutableList<AbilityTranslation> = TranslationRules.validEntries(id, translations)
+    private var entries: MutableList<AbilityTranslation> = translations.mapTo(mutableListOf()) { it.copyFor(id) }
 
     // 같은 트랜잭션에서 다시 추가하면 기존 행을 갱신하도록 삭제한 번역을 보관한다. 조회된 엔티티에서는 null이다.
     @field:Transient

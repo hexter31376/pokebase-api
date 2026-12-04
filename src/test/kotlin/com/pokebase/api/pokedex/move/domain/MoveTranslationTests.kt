@@ -38,7 +38,7 @@ class MoveTranslationTests @Autowired constructor(private val entityManager: Ent
         assertEquals("日本語の説明", loaded.descriptionIn("ja"))
         val updated = requireNotNull(repository.findInVersion(original.moveKey, revised.versionId))
         assertEquals("Revised move", updated.nameIn("en"))
-        assertNull(updated.descriptionIn("en"))
+        assertEquals("", updated.descriptionIn("en"))
         assertNull(updated.nameIn("ko"))
         assertNull(updated.descriptionIn("ko"))
         val inheriting = pokedexVersion("상속만 하는 버전", original.versionId)

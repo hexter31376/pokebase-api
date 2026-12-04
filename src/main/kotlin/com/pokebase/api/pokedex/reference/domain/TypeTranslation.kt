@@ -24,17 +24,23 @@ class TypeTranslation(
         protected set
 
     @field:Column(nullable = false, length = 2, updatable = false)
-    override var locale: String = TranslationRules.validLocale(locale)
+    override var locale: String = locale
         protected set
 
     @field:Column(nullable = false)
-    override var name: String = TranslationRules.validName(name)
+    override var name: String = name
         protected set
+
+    init {
+        TranslationRules.validateLocale(locale)
+        TranslationRules.validateName(name)
+    }
 
     override fun copyFor(ownerId: UUID): TypeTranslation =
         TypeTranslation(locale, name).also { it.id = TranslationRules.idOf(ownerId, locale) }
 
     override fun rename(name: String) {
-        this.name = TranslationRules.validName(name)
+        TranslationRules.validateName(name)
+        this.name = name
     }
 }

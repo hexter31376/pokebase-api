@@ -39,10 +39,14 @@ class Type(
     var versionId: UUID = versionId
         protected set
 
+    init {
+        TranslationRules.validateTranslations(translations)
+    }
+
     // 타입의 한국어·영어·일본어 이름
     @field:OneToMany(cascade = [CascadeType.ALL], orphanRemoval = true)
     @field:JoinColumn(name = "type_id", nullable = false)
-    private var entries: MutableList<TypeTranslation> = TranslationRules.validEntries(id, translations)
+    private var entries: MutableList<TypeTranslation> = translations.mapTo(mutableListOf()) { it.copyFor(id) }
 
     // 같은 트랜잭션에서 다시 추가하면 기존 행을 갱신하도록 삭제한 번역을 보관한다. 조회된 엔티티에서는 null이다.
     @field:Transient

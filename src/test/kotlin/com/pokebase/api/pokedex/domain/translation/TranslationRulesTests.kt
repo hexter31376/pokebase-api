@@ -13,8 +13,8 @@ class TranslationRulesTests {
 
     @Test
     fun `copies translations for each owner`() {
-        val parent = TranslationRules.validEntries(parentId, listOf(SampleTranslation("en", "Fire", "Hot")))
-        val child = TranslationRules.validEntries(childId, parent)
+        val parent = copyTranslations(parentId, listOf(SampleTranslation("en", "Fire", "Hot")))
+        val child = copyTranslations(childId, parent)
 
         assertNotSame(parent.single(), child.single())
         assertEquals(TranslationRules.idOf(parentId, "en"), parent.single().id)
@@ -29,11 +29,11 @@ class TranslationRulesTests {
 
     @Test
     fun `copies an added translation without changing the original`() {
-        val parent = TranslationRules.validEntries(
+        val parent = copyTranslations(
             parentId,
             listOf(SampleTranslation("en", "Fire"), SampleTranslation("ko", "불꽃", "뜨겁다")),
         )
-        val child = TranslationRules.validEntries(childId, listOf(SampleTranslation("en", "Flame")))
+        val child = copyTranslations(childId, listOf(SampleTranslation("en", "Flame")))
         val korean = parent.single { it.locale == "ko" }
 
         TranslationRules.add(childId, child, emptyList(), korean)
@@ -46,7 +46,7 @@ class TranslationRulesTests {
 
     @Test
     fun `restores a removed translation with new content`() {
-        val entries = TranslationRules.validEntries(
+        val entries = copyTranslations(
             parentId,
             listOf(SampleTranslation("en", "Fire"), SampleTranslation("ko", "불꽃", "뜨겁다")),
         )
@@ -56,13 +56,18 @@ class TranslationRulesTests {
 
         assertSame(removed.single(), entries.single { it.locale == "ko" })
         assertEquals("화염", removed.single().name)
-        assertEquals(null, removed.single().description)
+        assertEquals("", removed.single().description)
+    }
+
+    private fun copyTranslations(ownerId: UUID, translations: List<SampleTranslation>): MutableList<SampleTranslation> {
+        TranslationRules.validateTranslations(translations)
+        return translations.mapTo(mutableListOf()) { it.copyFor(ownerId) }
     }
 
     private class SampleTranslation(
         override val locale: String,
         override var name: String,
-        override var description: String? = null,
+        override var description: String = "",
         val id: UUID = UUID.randomUUID(),
     ) : BaseEntity(), Translation<SampleTranslation>, Describable {
         override fun copyFor(ownerId: UUID) =
@@ -72,7 +77,7 @@ class TranslationRulesTests {
             this.name = name
         }
 
-        override fun changeDescription(description: String?) {
+        override fun changeDescription(description: String) {
             this.description = description
         }
     }
