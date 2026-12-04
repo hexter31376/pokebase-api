@@ -25,8 +25,8 @@ class VersionedEntryConcurrencyTests @Autowired constructor(
 ) {
     private val concurrent = ConcurrentTransactions(transactionManager)
     private val key = UUID.randomUUID()
-    private val parentId = versions.save(pokedexVersion("부모")).id
-    private val childId = versions.save(pokedexVersion("자식", parentId)).id
+    private val parentId = requireNotNull(versions.save(pokedexVersion("부모")).id)
+    private val childId = requireNotNull(versions.save(pokedexVersion("자식", parentId)).id)
 
     @Test
     fun `an absence mark waits for a concurrent definition and is rejected`() {
@@ -95,5 +95,5 @@ class VersionedEntryConcurrencyTests @Autowired constructor(
         assertIs<InvalidDataAccessApiUsageException>(outcome.secondFailure)
     }
 
-    private fun type(versionId: UUID) = PokedexType(key, versionId, listOf(PokedexTypeTranslation("en", "Fire")))
+    private fun type(versionId: Long) = PokedexType(key, versionId, listOf(PokedexTypeTranslation("en", "Fire")))
 }

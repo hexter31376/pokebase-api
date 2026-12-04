@@ -8,9 +8,11 @@ interface TranslatedPokedexEntry<T : PokedexTranslation<T>> : Audited {
 
     fun addTranslation(translation: T)
 
-    fun removeTranslation(locale: String)
+    fun removeTranslation(localeCode: String)
 
-    fun nameIn(locale: String): String? = translations.findIn(locale)?.name
+    fun translatedNameIn(localeCode: String): String? =
+        translations.findTranslationByLocale(localeCode)?.translatedName
 
-    fun rename(locale: String, name: String) = translations.requireIn(locale).rename(name)
+    fun renameTranslation(localeCode: String, translatedName: String) =
+        translations.requireTranslationByLocale(localeCode).renameTranslation(translatedName)
 }

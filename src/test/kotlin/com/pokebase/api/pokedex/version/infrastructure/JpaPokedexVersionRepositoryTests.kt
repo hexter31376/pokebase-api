@@ -16,13 +16,34 @@ import kotlin.test.assertNull
 @Transactional
 class JpaPokedexVersionRepositoryTests @Autowired constructor(private val versions: PokedexVersionRepository) {
     @Test
+    fun `database generates version identifiers and parent references use those identifiers`() {
+        val parent = PokedexVersion("generated-parent", "부모 버전")
+        assertNull(parent.id)
+
+        versions.save(parent)
+        val parentId = assertNotNull(parent.id)
+        val child = versions.save(PokedexVersion("generated-child", "자식 버전", parentId))
+        val childId = assertNotNull(child.id)
+
+        assertEquals(parentId, versions.findByPokedexVersionId(childId)?.parentPokedexVersionId)
+        assertEquals(parentId, versions.save(parent).id)
+    }
+
+    @Test
+    fun `rejects an unknown manually assigned identifier`() {
+        assertFailsWith<InvalidDataAccessApiUsageException> {
+            versions.save(PokedexVersion("unknown-id", "없는 버전", pokedexVersionId = Long.MAX_VALUE))
+        }
+    }
+
+    @Test
     fun `finds versions by code and allows renaming`() {
         val saved = versions.save(PokedexVersion("champions", "챔피언스"))
-        versions.save(PokedexVersion("champions", "포켓몬 챔피언스", id = saved.id))
+        versions.save(PokedexVersion("champions", "포켓몬 챔피언스", pokedexVersionId = saved.id))
 
-        assertEquals(saved.id, versions.findByCode("champions")?.id)
-        assertEquals("포켓몬 챔피언스", versions.findByCode("champions")?.name)
-        assertNull(versions.findByCode("champions-2"))
+        assertEquals(saved.id, versions.findByPokedexVersionCode("champions")?.id)
+        assertEquals("포켓몬 챔피언스", versions.findByPokedexVersionCode("champions")?.pokedexVersionDisplayName)
+        assertNull(versions.findByPokedexVersionCode("champions-2"))
     }
 
     @Test
@@ -30,11 +51,11 @@ class JpaPokedexVersionRepositoryTests @Autowired constructor(private val versio
         val saved = versions.save(PokedexVersion("champions", "챔피언스"))
         val createdAt = assertNotNull(saved.createdAt)
 
-        val renamed = versions.save(PokedexVersion("champions", "포켓몬 챔피언스", id = saved.id))
+        val renamed = versions.save(PokedexVersion("champions", "포켓몬 챔피언스", pokedexVersionId = saved.id))
 
-        assertEquals("포켓몬 챔피언스", renamed.name)
+        assertEquals("포켓몬 챔피언스", renamed.pokedexVersionDisplayName)
         assertEquals(createdAt, renamed.createdAt)
-        assertEquals(createdAt, versions.findByCode("champions")?.createdAt)
+        assertEquals(createdAt, versions.findByPokedexVersionCode("champions")?.createdAt)
     }
 
     @Test
@@ -43,7 +64,7 @@ class JpaPokedexVersionRepositoryTests @Autowired constructor(private val versio
 
         assertFailsWith<InvalidDataAccessApiUsageException> { versions.save(PokedexVersion("4", "중복")) }
         assertFailsWith<InvalidDataAccessApiUsageException> {
-            versions.save(PokedexVersion("5", "코드 변경", id = saved.id))
+            versions.save(PokedexVersion("5", "코드 변경", pokedexVersionId = saved.id))
         }
     }
 }

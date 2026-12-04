@@ -19,23 +19,28 @@ class PokedexTypeTranslationTests @Autowired constructor(private val entityManag
             PokedexTypeTranslation("ko", "불꽃"),
             PokedexTypeTranslation("ja", "ほのお"),
         )
-        val type = PokedexType(UUID.randomUUID(), UUID.randomUUID(), names)
+        val type = PokedexType(UUID.randomUUID(), VERSION_ID, names)
         names.clear()
         entityManager.persist(type)
         entityManager.flush()
         entityManager.clear()
 
         val loaded = entityManager.find(PokedexType::class.java, type.id)
-        assertEquals("Fire", loaded.nameIn("en"))
-        assertEquals("불꽃", loaded.nameIn("ko"))
-        assertEquals("ほのお", loaded.nameIn("ja"))
+        assertEquals("Fire", loaded.translatedNameIn("en"))
+        assertEquals("불꽃", loaded.translatedNameIn("ko"))
+        assertEquals("ほのお", loaded.translatedNameIn("ja"))
         assertEquals(3, loaded.translations.size)
     }
 
     @Test
     fun `returns null for missing translation`() {
-        val type = PokedexType(UUID.randomUUID(), UUID.randomUUID(), listOf(PokedexTypeTranslation("en", "Fire")))
-        assertNull(type.nameIn("ko"))
-        assertNull(type.nameIn("ja"))
+        val type = PokedexType(UUID.randomUUID(), VERSION_ID, listOf(PokedexTypeTranslation("en", "Fire")))
+        assertNull(type.translatedNameIn("ko"))
+        assertNull(type.translatedNameIn("ja"))
+    }
+
+    private companion object {
+        // 엔티티 매핑만 검증하므로 실제 버전 행은 만들지 않는다.
+        const val VERSION_ID = 1L
     }
 }

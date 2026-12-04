@@ -28,8 +28,8 @@ class VersionedEntryIdentityTests @Autowired constructor(
     private val entityManager: EntityManager,
 ) {
     private val key = UUID.randomUUID()
-    private val parentId by lazy { versions.save(pokedexVersion("부모")).id }
-    private val childId by lazy { versions.save(pokedexVersion("자식", parentId)).id }
+    private val parentId by lazy { requireNotNull(versions.save(pokedexVersion("부모")).id) }
+    private val childId by lazy { requireNotNull(versions.save(pokedexVersion("자식", parentId)).id) }
 
     @Test
     fun `rejects reusing an id for another version or key`() {
@@ -44,8 +44,8 @@ class VersionedEntryIdentityTests @Autowired constructor(
         }
 
         flushAndClear()
-        assertEquals("Fire", types.findInVersion(key, parentId)?.nameIn("en"))
-        assertEquals("Fire", types.findInVersion(key, childId)?.nameIn("en"))
+        assertEquals("Fire", types.findInVersion(key, parentId)?.translatedNameIn("en"))
+        assertEquals("Fire", types.findInVersion(key, childId)?.translatedNameIn("en"))
     }
 
     @Test
@@ -56,8 +56,8 @@ class VersionedEntryIdentityTests @Autowired constructor(
         assertFailsWith<InvalidDataAccessApiUsageException> { types.save(type(childId, "Child", parent.id)) }
 
         flushAndClear()
-        assertEquals("Fire", types.findInVersion(key, parentId)?.nameIn("en"))
-        assertEquals("Flame", types.findInVersion(key, childId)?.nameIn("en"))
+        assertEquals("Fire", types.findInVersion(key, parentId)?.translatedNameIn("en"))
+        assertEquals("Flame", types.findInVersion(key, childId)?.translatedNameIn("en"))
     }
 
     @Test
@@ -69,10 +69,10 @@ class VersionedEntryIdentityTests @Autowired constructor(
         val rebuilt = PokedexType(key, parentId, names("Flame") + PokedexTypeTranslation("ko", "불꽃"), stored.id)
         val saved = types.save(rebuilt)
 
-        assertEquals("Flame", saved.nameIn("en"))
+        assertEquals("Flame", saved.translatedNameIn("en"))
         assertEquals(createdAt, saved.createdAt)
-        assertEquals(translatedAt, saved.translations.single { it.locale == "en" }.createdAt)
-        assertNotNull(saved.translations.single { it.locale == "ko" }.createdAt)
+        assertEquals(translatedAt, saved.translations.single { it.localeCode == "en" }.createdAt)
+        assertNotNull(saved.translations.single { it.localeCode == "ko" }.createdAt)
         assertEquals(createdAt, types.findInVersion(key, parentId)?.createdAt)
     }
 
@@ -82,17 +82,17 @@ class VersionedEntryIdentityTests @Autowired constructor(
             PokedexAbility(key, parentId, listOf(PokedexAbilityTranslation("en", "Blaze", "Powers up Fire moves."))),
         )
         flushAndClear()
-        val stored = assertNotNull(abilities.findById(parent.id))
+        val stored = assertNotNull(abilities.findById(requireNotNull(parent.id)))
 
         val child = abilities.save(PokedexAbility(key, childId, stored.translations))
-        child.rename("en", "Child Blaze")
-        child.changeDescription("en", "Changed")
+        child.renameTranslation("en", "Child Blaze")
+        child.changeTranslationDescription("en", "Changed")
         flushAndClear()
 
         val reloaded = assertNotNull(abilities.findInVersion(key, parentId))
-        assertEquals("Blaze", reloaded.nameIn("en"))
-        assertEquals("Powers up Fire moves.", reloaded.descriptionIn("en"))
-        assertEquals("Child Blaze", abilities.findInVersion(key, childId)?.nameIn("en"))
+        assertEquals("Blaze", reloaded.translatedNameIn("en"))
+        assertEquals("Powers up Fire moves.", reloaded.translatedDescriptionIn("en"))
+        assertEquals("Child Blaze", abilities.findInVersion(key, childId)?.translatedNameIn("en"))
     }
 
     private fun flushAndClear() {
@@ -102,6 +102,6 @@ class VersionedEntryIdentityTests @Autowired constructor(
 
     private fun names(english: String) = listOf(PokedexTypeTranslation("en", english))
 
-    private fun type(versionId: UUID, english: String, id: UUID = UUID.randomUUID()) =
+    private fun type(versionId: Long, english: String, id: Long? = null) =
         PokedexType(key, versionId, names(english), id)
 }

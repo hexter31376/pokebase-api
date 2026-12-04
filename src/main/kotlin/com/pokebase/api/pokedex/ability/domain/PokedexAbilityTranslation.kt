@@ -4,19 +4,13 @@ import com.pokebase.api.common.domain.BaseEntity
 import com.pokebase.api.pokedex.domain.translation.PokedexTranslation
 import com.pokebase.api.pokedex.domain.translation.PokedexTranslationRules
 import com.pokebase.api.pokedex.domain.translation.TranslationDescription
-import com.pokebase.api.pokedex.domain.translation.values.PokedexDescription
-import com.pokebase.api.pokedex.domain.translation.values.PokedexDescriptionConverter
-import com.pokebase.api.pokedex.domain.translation.values.PokedexLocale
-import com.pokebase.api.pokedex.domain.translation.values.PokedexLocaleConverter
-import com.pokebase.api.pokedex.domain.translation.values.PokedexName
-import com.pokebase.api.pokedex.domain.translation.values.PokedexNameConverter
 import jakarta.persistence.Column
-import jakarta.persistence.Convert
 import jakarta.persistence.Entity
+import jakarta.persistence.GeneratedValue
+import jakarta.persistence.GenerationType
 import jakarta.persistence.Id
 import jakarta.persistence.Table
 import jakarta.persistence.UniqueConstraint
-import java.util.UUID
 
 @Entity
 @Table(
@@ -24,40 +18,38 @@ import java.util.UUID
     uniqueConstraints = [UniqueConstraint(columnNames = ["ability_id", "locale"])],
 )
 class PokedexAbilityTranslation(
-    locale: String,
-    name: String,
-    description: String = "",
+    localeCode: String,
+    translatedName: String,
+    translatedDescription: String = "",
 ) : BaseEntity(), PokedexTranslation<PokedexAbilityTranslation>, TranslationDescription {
     @field:Id
-    var id: UUID = UUID.randomUUID()
+    @field:GeneratedValue(strategy = GenerationType.IDENTITY)
+    var id: Long? = null
         protected set
 
     @field:Column(name = "locale", nullable = false, length = 2, updatable = false)
-    @field:Convert(converter = PokedexLocaleConverter::class)
-    private var localeValue: PokedexLocale = PokedexLocale(locale)
-
-    override val locale: String get() = localeValue.value
+    override var localeCode: String = localeCode
+        protected set
 
     @field:Column(name = "name", nullable = false)
-    @field:Convert(converter = PokedexNameConverter::class)
-    private var nameValue: PokedexName = PokedexName(name)
+    override var translatedName: String = translatedName
+        protected set
 
-    override val name: String get() = nameValue.value
-
+    // 설명이 없는 번역은 빈 문자열로 저장한다.
     @field:Column(name = "description", nullable = false, columnDefinition = "text")
-    @field:Convert(converter = PokedexDescriptionConverter::class)
-    private var descriptionValue: PokedexDescription = PokedexDescription(description)
+    override var translatedDescription: String = translatedDescription
+        protected set
 
-    override val description: String get() = descriptionValue.value
+    override fun copyAsNewTranslation(): PokedexAbilityTranslation =
+        PokedexAbilityTranslation(localeCode, translatedName, translatedDescription)
 
-    override fun copyFor(ownerId: UUID): PokedexAbilityTranslation =
-        PokedexAbilityTranslation(locale, name, description).also { it.id = PokedexTranslationRules.idOf(ownerId, locale) }
-
-    override fun rename(name: String) {
-        nameValue = PokedexName(name)
+    override fun renameTranslation(translatedName: String) {
+        PokedexTranslationRules.validateTranslatedName(translatedName)
+        this.translatedName = translatedName
     }
 
-    override fun changeDescription(description: String) {
-        descriptionValue = PokedexDescription(description)
+    override fun changeTranslationDescription(translatedDescription: String) {
+        PokedexTranslationRules.validateTranslatedDescription(translatedDescription)
+        this.translatedDescription = translatedDescription
     }
 }
