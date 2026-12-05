@@ -1,5 +1,6 @@
 package com.pokebase.api.pokedex.pokemon.domain
 
+import com.pokebase.api.pokedex.pokemon.domain.values.PokemonAbilitySlotKind
 import com.pokebase.api.pokedex.pokemon.domain.values.PokemonBaseStats
 import com.pokebase.api.pokedex.pokemon.domain.values.PokemonFormCategory
 import com.pokebase.api.pokedex.pokemon.domain.values.NationalDexNumber
@@ -63,9 +64,9 @@ class PokemonDomainTests {
         val relation = PokemonAbilitySlot(
             UUID.randomUUID(),
             UUID.randomUUID(),
-            PokemonAbilitySlot.Slot.HIDDEN,
+            PokemonAbilitySlotKind.HIDDEN_ABILITY,
         )
-        assertEquals(PokemonAbilitySlot.Slot.HIDDEN, relation.slot)
+        assertEquals(PokemonAbilitySlotKind.HIDDEN_ABILITY, relation.slotKind)
     }
 
     @Test

@@ -1,6 +1,7 @@
 package com.pokebase.api.pokedex.pokemon.domain
 
 import com.pokebase.api.common.domain.BaseEntity
+import com.pokebase.api.pokedex.pokemon.domain.values.PokemonAbilitySlotKind
 import jakarta.persistence.Column
 import jakarta.persistence.Entity
 import jakarta.persistence.EnumType
@@ -17,13 +18,13 @@ import java.util.UUID
 @Table(
     name = "pokemon_ability_slot",
     uniqueConstraints = [
-        UniqueConstraint(columnNames = ["pokemon_id", "ability_slot"]),
+        UniqueConstraint(columnNames = ["pokemon_id", "ability_slot_kind"]),
     ],
 )
 class PokemonAbilitySlot(
     pokemonId: UUID,
     abilityKey: UUID,
-    slot: Slot,
+    slotKind: PokemonAbilitySlotKind,
     id: UUID = UUID.randomUUID(),
 ) : BaseEntity(), PokemonRelation {
     @field:Column(name = "pokemon_id", nullable = false, updatable = false)
@@ -36,8 +37,8 @@ class PokemonAbilitySlot(
         protected set
 
     @field:Enumerated(EnumType.STRING)
-    @field:Column(name = "ability_slot", nullable = false)
-    var slot: Slot = slot
+    @field:Column(name = "ability_slot_kind", nullable = false)
+    var slotKind: PokemonAbilitySlotKind = slotKind
         protected set
 
     @field:Id
@@ -55,9 +56,5 @@ class PokemonAbilitySlot(
     }
 
     fun hasSameContentAs(other: PokemonAbilitySlot): Boolean =
-        pokemonId == other.pokemonId && abilityKey == other.abilityKey && slot == other.slot
-
-    enum class Slot {
-        PRIMARY, SECONDARY, HIDDEN, SPECIAL,
-    }
+        pokemonId == other.pokemonId && abilityKey == other.abilityKey && slotKind == other.slotKind
 }
