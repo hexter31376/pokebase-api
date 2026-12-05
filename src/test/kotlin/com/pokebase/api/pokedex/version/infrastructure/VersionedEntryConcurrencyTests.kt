@@ -95,5 +95,5 @@ class VersionedEntryConcurrencyTests @Autowired constructor(
         assertIs<InvalidDataAccessApiUsageException>(outcome.secondFailure)
     }
 
-    private fun type(versionId: Long) = PokedexType(key, versionId, listOf(PokedexTypeTranslation("en", "Fire")))
+    private fun type(versionId: Long) = PokedexType(key, versionId, "fire", listOf(PokedexTypeTranslation("en", "Fire")))
 }

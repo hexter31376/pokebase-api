@@ -19,7 +19,7 @@ class PokedexTypeTranslationTests @Autowired constructor(private val entityManag
             PokedexTypeTranslation("ko", "불꽃"),
             PokedexTypeTranslation("ja", "ほのお"),
         )
-        val type = PokedexType(UUID.randomUUID(), VERSION_ID, names)
+        val type = PokedexType(UUID.randomUUID(), VERSION_ID, "fire", names)
         names.clear()
         entityManager.persist(type)
         entityManager.flush()
@@ -34,7 +34,7 @@ class PokedexTypeTranslationTests @Autowired constructor(private val entityManag
 
     @Test
     fun `returns null for missing translation`() {
-        val type = PokedexType(UUID.randomUUID(), VERSION_ID, listOf(PokedexTypeTranslation("en", "Fire")))
+        val type = PokedexType(UUID.randomUUID(), VERSION_ID, "fire", listOf(PokedexTypeTranslation("en", "Fire")))
         assertNull(type.translatedNameIn("ko"))
         assertNull(type.translatedNameIn("ja"))
     }

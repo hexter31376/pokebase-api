@@ -39,7 +39,7 @@ class VersionedEntryIdentityTests @Autowired constructor(
             if (clearContext) flushAndClear()
             assertFailsWith<InvalidDataAccessApiUsageException> { types.save(type(childId, "Child", stored.id)) }
             assertFailsWith<InvalidDataAccessApiUsageException> {
-                types.save(PokedexType(UUID.randomUUID(), parentId, names("Other"), stored.id))
+                types.save(PokedexType(UUID.randomUUID(), parentId, "water", names("Other"), pokedexTypeId = stored.id))
             }
         }
 
@@ -66,7 +66,7 @@ class VersionedEntryIdentityTests @Autowired constructor(
         val createdAt = assertNotNull(stored.createdAt)
         val translatedAt = assertNotNull(stored.translations.single().createdAt)
 
-        val rebuilt = PokedexType(key, parentId, names("Flame") + PokedexTypeTranslation("ko", "불꽃"), stored.id)
+        val rebuilt = PokedexType(key, parentId, "fire", names("Flame") + PokedexTypeTranslation("ko", "불꽃"), pokedexTypeId = stored.id)
         val saved = types.save(rebuilt)
 
         assertEquals("Flame", saved.translatedNameIn("en"))
@@ -103,5 +103,5 @@ class VersionedEntryIdentityTests @Autowired constructor(
     private fun names(english: String) = listOf(PokedexTypeTranslation("en", english))
 
     private fun type(versionId: Long, english: String, id: Long? = null) =
-        PokedexType(key, versionId, names(english), id)
+        PokedexType(key, versionId, "fire", names(english), pokedexTypeId = id)
 }
