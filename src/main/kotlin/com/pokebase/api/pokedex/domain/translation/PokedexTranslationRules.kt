@@ -18,10 +18,37 @@ internal object PokedexTranslationRules {
         }
     }
 
+    fun validateTranslatedEffectSentences(translatedEffectSentences: List<String>) {
+        require(translatedEffectSentences.all { it.isNotBlank() }) { "효과 문장은 비어 있을 수 없습니다." }
+    }
+
+    fun validateTranslatedSpecialNotes(translatedSpecialNotes: List<PokedexTranslatedSpecialNote>) {
+        require(translatedSpecialNotes.all { it.translatedNoteText.isNotBlank() }) { "특이사항 문장은 비어 있을 수 없습니다." }
+    }
+
     private fun validateTranslation(translation: PokedexTranslation<*>) {
         validateTranslationLocaleCode(translation.localeCode)
         validateTranslatedName(translation.translatedName)
         (translation as? TranslationDescription)?.let { validateTranslatedDescription(it.translatedDescription) }
+        (translation as? TranslationEffectExplanation)?.let {
+            validateTranslatedEffectSentences(it.translatedEffectSentences)
+            validateTranslatedSpecialNotes(it.translatedSpecialNotes)
+        }
+    }
+
+    /**
+     * 같은 언어의 저장된 번역 행을 재사용할 때, 새 번역의 이름·설명·효과 문장·특이사항을 그 행에 옮겨 적는다.
+     * 번역이 가진 내용 종류가 늘어나면 이 함수에만 추가한다.
+     */
+    fun overwriteTranslatedContent(targetTranslation: PokedexTranslation<*>, sourceTranslation: PokedexTranslation<*>) {
+        targetTranslation.renameTranslation(sourceTranslation.translatedName)
+        if (targetTranslation is TranslationDescription && sourceTranslation is TranslationDescription) {
+            targetTranslation.changeTranslationDescription(sourceTranslation.translatedDescription)
+        }
+        if (targetTranslation is TranslationEffectExplanation && sourceTranslation is TranslationEffectExplanation) {
+            targetTranslation.replaceTranslatedEffectSentences(sourceTranslation.translatedEffectSentences)
+            targetTranslation.replaceTranslatedSpecialNotes(sourceTranslation.translatedSpecialNotes)
+        }
     }
 
     fun <T : PokedexTranslation<T>> validateTranslations(translations: List<T>) {
@@ -43,12 +70,7 @@ internal object PokedexTranslationRules {
             "같은 언어의 번역은 중복될 수 없습니다."
         }
         val translationToAdd = removedTranslations.findTranslationByLocale(translation.localeCode)
-            ?.apply {
-                renameTranslation(translation.translatedName)
-                if (this is TranslationDescription && translation is TranslationDescription) {
-                    changeTranslationDescription(translation.translatedDescription)
-                }
-            }
+            ?.also { removedTranslation -> overwriteTranslatedContent(removedTranslation, translation) }
             ?: translation.copyAsNewTranslation()
         translations.add(translationToAdd)
     }

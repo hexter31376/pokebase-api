@@ -1,7 +1,7 @@
 package com.pokebase.api.pokedex.version.infrastructure
 
+import com.pokebase.api.pokedex.domain.translation.PokedexTranslationRules
 import com.pokebase.api.pokedex.domain.translation.TranslatedPokedexEntry
-import com.pokebase.api.pokedex.domain.translation.TranslationDescription
 import com.pokebase.api.pokedex.domain.translation.findTranslationByLocale
 import com.pokebase.api.pokedex.version.domain.PokedexVersionInheritance
 import com.pokebase.api.pokedex.version.domain.PokedexVersionEntryAbsence
@@ -302,12 +302,7 @@ class VersionedPokedexEntryStore<T : TranslatedPokedexEntry<*>>(
         if (pokedexEntry === storedPokedexEntry) return
         val translationsToMerge = pokedexEntry.translations.map { translation ->
             storedPokedexEntry.translations.findTranslationByLocale(translation.localeCode)
-                ?.apply {
-                    renameTranslation(translation.translatedName)
-                    if (this is TranslationDescription && translation is TranslationDescription) {
-                        changeTranslationDescription(translation.translatedDescription)
-                    }
-                }
+                ?.also { storedTranslation -> PokedexTranslationRules.overwriteTranslatedContent(storedTranslation, translation) }
                 ?: translation
         }
         @Suppress("UNCHECKED_CAST")
