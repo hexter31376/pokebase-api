@@ -53,7 +53,7 @@ class PokedexType(
     var versionId: Long = versionId
         protected set
 
-    // 상성 배율에서 타입을 가리키는 코드. Pokémon Showdown의 타입 ID(`fire` 등)와 같다.
+    // 상성 배율에서 타입을 가리키는 코드. Pokemon Showdown의 타입 ID(`fire` 등)와 같다.
     @field:Column(name = "type_code", nullable = false, updatable = false, length = 20)
     var typeCode: String = typeCode
         protected set
