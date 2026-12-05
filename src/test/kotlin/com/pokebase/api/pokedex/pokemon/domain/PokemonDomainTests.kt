@@ -60,12 +60,12 @@ class PokemonDomainTests {
 
     @Test
     fun `stores ability relationship with a slot`() {
-        val relation = PokemonAbility(
+        val relation = PokemonAbilitySlot(
             UUID.randomUUID(),
             UUID.randomUUID(),
-            PokemonAbility.Slot.HIDDEN,
+            PokemonAbilitySlot.Slot.HIDDEN,
         )
-        assertEquals(PokemonAbility.Slot.HIDDEN, relation.slot)
+        assertEquals(PokemonAbilitySlot.Slot.HIDDEN, relation.slot)
     }
 
     @Test

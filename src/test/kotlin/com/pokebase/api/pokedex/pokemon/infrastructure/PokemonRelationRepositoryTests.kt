@@ -8,8 +8,8 @@ import com.pokebase.api.pokedex.move.domain.PokedexMove
 import com.pokebase.api.pokedex.move.domain.PokedexMoveRepository
 import com.pokebase.api.pokedex.move.domain.PokedexMoveTranslation
 import com.pokebase.api.pokedex.pokemon.domain.Pokemon
-import com.pokebase.api.pokedex.pokemon.domain.PokemonAbility
-import com.pokebase.api.pokedex.pokemon.domain.PokemonAbilityRepository
+import com.pokebase.api.pokedex.pokemon.domain.PokemonAbilitySlot
+import com.pokebase.api.pokedex.pokemon.domain.PokemonAbilitySlotRepository
 import com.pokebase.api.pokedex.pokemon.domain.PokemonDefinition
 import com.pokebase.api.pokedex.pokemon.domain.PokemonMove
 import com.pokebase.api.pokedex.pokemon.domain.PokemonMoveRepository
@@ -44,7 +44,7 @@ import kotlin.test.assertTrue
 @JpaIntegrationTest
 class PokemonRelationRepositoryTests @Autowired constructor(
     private val types: PokemonTypeRepository,
-    private val abilities: PokemonAbilityRepository,
+    private val abilitySlots: PokemonAbilitySlotRepository,
     private val learnsets: PokemonMoveRepository,
     private val pokemons: PokemonRepository,
     private val moves: PokedexMoveRepository,
@@ -91,38 +91,38 @@ class PokemonRelationRepositoryTests @Autowired constructor(
     fun `relations are empty when the pokemon is absent`() {
         save(
             latest.id,
-            abilities = { listOf(PokemonAbility(it, ability().abilityKey, PokemonAbility.Slot.PRIMARY)) },
+            abilitySlots = { listOf(PokemonAbilitySlot(it, ability().abilityKey, PokemonAbilitySlot.Slot.PRIMARY)) },
             moves = { listOf(PokemonMove(it, move(latest.id).moveKey, PokemonMove.Method.TUTOR)) },
         )
         pokemons.markAbsent(key, child.id)
 
         assertTrue(types.findInVersion(key, child.id).isEmpty())
-        assertTrue(abilities.findInVersion(key, child.id).isEmpty())
+        assertTrue(abilitySlots.findInVersion(key, child.id).isEmpty())
         assertTrue(learnsets.findInVersion(key, child.id).isEmpty())
         assertEquals(1, types.findInVersion(key, latest.id).size)
-        assertEquals(1, abilities.findInVersion(key, latest.id).size)
+        assertEquals(1, abilitySlots.findInVersion(key, latest.id).size)
         assertEquals(1, learnsets.findInVersion(key, latest.id).size)
     }
 
     @Test
     fun `abilities include the special slot in slot order and follow the requested version`() {
         val hidden = ability()
-        save(latest.id, abilities = { id ->
+        save(latest.id, abilitySlots = { id ->
             listOf(
-                PokemonAbility(id, ability().abilityKey, PokemonAbility.Slot.SPECIAL),
-                PokemonAbility(id, hidden.abilityKey, PokemonAbility.Slot.HIDDEN),
-                PokemonAbility(id, ability().abilityKey, PokemonAbility.Slot.PRIMARY),
+                PokemonAbilitySlot(id, ability().abilityKey, PokemonAbilitySlot.Slot.SPECIAL),
+                PokemonAbilitySlot(id, hidden.abilityKey, PokemonAbilitySlot.Slot.HIDDEN),
+                PokemonAbilitySlot(id, ability().abilityKey, PokemonAbilitySlot.Slot.PRIMARY),
             )
         })
         abilityCatalog.markAbsent(hidden.abilityKey, child.id)
 
         assertEquals(
-            listOf(PokemonAbility.Slot.PRIMARY, PokemonAbility.Slot.HIDDEN, PokemonAbility.Slot.SPECIAL),
-            abilities.findInVersion(key, latest.id).map { it.slot },
+            listOf(PokemonAbilitySlot.Slot.PRIMARY, PokemonAbilitySlot.Slot.HIDDEN, PokemonAbilitySlot.Slot.SPECIAL),
+            abilitySlots.findInVersion(key, latest.id).map { it.slot },
         )
         assertEquals(
-            listOf(PokemonAbility.Slot.PRIMARY, PokemonAbility.Slot.SPECIAL),
-            abilities.findInVersion(key, child.id).map { it.slot },
+            listOf(PokemonAbilitySlot.Slot.PRIMARY, PokemonAbilitySlot.Slot.SPECIAL),
+            abilitySlots.findInVersion(key, child.id).map { it.slot },
         )
     }
 
@@ -174,7 +174,7 @@ class PokemonRelationRepositoryTests @Autowired constructor(
             PokemonDefinition(
                 pokemon,
                 listOf(PokemonType(pokemon.id, fire.typeKey, 1), PokemonType(pokemon.id, flying.typeKey, 2)),
-                listOf(PokemonAbility(pokemon.id, abilityKey, PokemonAbility.Slot.PRIMARY)),
+                listOf(PokemonAbilitySlot(pokemon.id, abilityKey, PokemonAbilitySlot.Slot.PRIMARY)),
                 listOf(entry("배포 A"), entry("배포 B")),
             ),
         )
@@ -189,7 +189,7 @@ class PokemonRelationRepositoryTests @Autowired constructor(
             ),
         )
         assertEquals(listOf("Flying", "Fire"), typeNames(latest.id))
-        assertTrue(abilities.findInVersion(key, latest.id).isEmpty())
+        assertTrue(abilitySlots.findInVersion(key, latest.id).isEmpty())
         val found = learnsets.findInVersion(key, latest.id)
         assertEquals(setOf("배포 A", "배포 C"), found.map { it.condition }.toSet())
         assertEquals(keptId, found.single { it.condition == "배포 A" }.id)
@@ -210,7 +210,7 @@ class PokemonRelationRepositoryTests @Autowired constructor(
     fun `rejects relation ids used by another pokemon`() {
         val owner = save(latest.id)
         val ownerRelation = types.findInVersion(key, latest.id).single()
-        val ownerAbility = PokemonAbility(owner.id, ability().abilityKey, PokemonAbility.Slot.PRIMARY)
+        val ownerAbility = PokemonAbilitySlot(owner.id, ability().abilityKey, PokemonAbilitySlot.Slot.PRIMARY)
         val ownerMove = PokemonMove(owner.id, move(latest.id).moveKey, PokemonMove.Method.TUTOR)
         pokemons.save(PokemonDefinition(owner, listOf(ownerRelation), listOf(ownerAbility), listOf(ownerMove)))
         val other = pokemon(UUID.randomUUID(), latest.id)
@@ -226,7 +226,7 @@ class PokemonRelationRepositoryTests @Autowired constructor(
             PokemonDefinition(
                 other,
                 listOf(otherType),
-                listOf(PokemonAbility(other.id, ownerAbility.abilityKey, PokemonAbility.Slot.HIDDEN, ownerAbility.id)),
+                listOf(PokemonAbilitySlot(other.id, ownerAbility.abilityKey, PokemonAbilitySlot.Slot.HIDDEN, ownerAbility.id)),
                 emptyList(),
             ),
             PokemonDefinition(
@@ -242,7 +242,7 @@ class PokemonRelationRepositoryTests @Autowired constructor(
 
         assertNull(pokemons.findInVersion(other.pokemonKey, latest.id))
         assertEquals(listOf("Fire"), typeNames(latest.id))
-        assertEquals(PokemonAbility.Slot.PRIMARY, abilities.findInVersion(key, latest.id).single().slot)
+        assertEquals(PokemonAbilitySlot.Slot.PRIMARY, abilitySlots.findInVersion(key, latest.id).single().slot)
         assertEquals(PokemonMove.Method.TUTOR, learnsets.findInVersion(key, latest.id).single().method)
     }
 
@@ -298,7 +298,7 @@ class PokemonRelationRepositoryTests @Autowired constructor(
             save(latest.id, types = { listOf(PokemonType(it, missing, 1)) })
         }
         assertFailsWith<InvalidDataAccessApiUsageException> {
-            save(latest.id, abilities = { listOf(PokemonAbility(it, missing, PokemonAbility.Slot.PRIMARY)) })
+            save(latest.id, abilitySlots = { listOf(PokemonAbilitySlot(it, missing, PokemonAbilitySlot.Slot.PRIMARY)) })
         }
         assertFailsWith<InvalidDataAccessApiUsageException> {
             save(latest.id, moves = { listOf(PokemonMove(it, missing, PokemonMove.Method.TUTOR)) })
@@ -327,19 +327,19 @@ class PokemonRelationRepositoryTests @Autowired constructor(
         val abilityKey = UUID.randomUUID()
         fun type(slot: Int, typeKey: UUID = UUID.randomUUID()) = PokemonType(id, typeKey, slot)
         fun move() = PokemonMove(id, typeKey, PokemonMove.Method.TUTOR)
-        fun ability() = PokemonAbility(id, abilityKey, PokemonAbility.Slot.PRIMARY)
+        fun ability() = PokemonAbilitySlot(id, abilityKey, PokemonAbilitySlot.Slot.PRIMARY)
         fun define(
             types: List<PokemonType> = listOf(type(1)),
-            abilities: List<PokemonAbility> = emptyList(),
+            abilitySlots: List<PokemonAbilitySlot> = emptyList(),
             moves: List<PokemonMove> = emptyList(),
-        ) = PokemonDefinition(pokemon, types, abilities, moves)
+        ) = PokemonDefinition(pokemon, types, abilitySlots, moves)
 
         define()
         assertFailsWith<IllegalArgumentException> { define(types = emptyList()) }
         assertFailsWith<IllegalArgumentException> { define(types = listOf(type(2))) }
         assertFailsWith<IllegalArgumentException> { define(types = listOf(type(1), type(1))) }
         assertFailsWith<IllegalArgumentException> { define(types = listOf(type(1, typeKey), type(2, typeKey))) }
-        assertFailsWith<IllegalArgumentException> { define(abilities = listOf(ability(), ability())) }
+        assertFailsWith<IllegalArgumentException> { define(abilitySlots = listOf(ability(), ability())) }
         assertFailsWith<IllegalArgumentException> { define(moves = listOf(move(), move())) }
         val sharedId = UUID.randomUUID()
         assertFailsWith<IllegalArgumentException> {
@@ -347,8 +347,8 @@ class PokemonRelationRepositoryTests @Autowired constructor(
         }
         assertFailsWith<IllegalArgumentException> {
             define(
-                abilities = listOf(PokemonAbility.Slot.PRIMARY, PokemonAbility.Slot.HIDDEN)
-                    .map { PokemonAbility(id, abilityKey, it, sharedId) },
+                abilitySlots = listOf(PokemonAbilitySlot.Slot.PRIMARY, PokemonAbilitySlot.Slot.HIDDEN)
+                    .map { PokemonAbilitySlot(id, abilityKey, it, sharedId) },
             )
         }
         assertFailsWith<IllegalArgumentException> {
@@ -376,12 +376,12 @@ class PokemonRelationRepositoryTests @Autowired constructor(
     private fun save(
         versionId: UUID,
         types: (UUID) -> List<PokemonType> = { listOf(PokemonType(it, fire.typeKey, 1)) },
-        abilities: (UUID) -> List<PokemonAbility> = { emptyList() },
+        abilitySlots: (UUID) -> List<PokemonAbilitySlot> = { emptyList() },
         moves: (UUID) -> List<PokemonMove> = { emptyList() },
     ): Pokemon {
         val pokemon = pokemon(key, versionId)
         return pokemons.save(
-            PokemonDefinition(pokemon, types(pokemon.id), abilities(pokemon.id), moves(pokemon.id)),
+            PokemonDefinition(pokemon, types(pokemon.id), abilitySlots(pokemon.id), moves(pokemon.id)),
         )
     }
 

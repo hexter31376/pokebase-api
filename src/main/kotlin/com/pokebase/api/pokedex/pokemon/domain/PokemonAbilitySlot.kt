@@ -15,12 +15,12 @@ import java.util.UUID
 
 @Entity
 @Table(
-    name = "pokemon_ability",
+    name = "pokemon_ability_slot",
     uniqueConstraints = [
         UniqueConstraint(columnNames = ["pokemon_id", "ability_slot"]),
     ],
 )
-class PokemonAbility(
+class PokemonAbilitySlot(
     pokemonId: UUID,
     abilityKey: UUID,
     slot: Slot,
@@ -54,7 +54,7 @@ class PokemonAbility(
         this.pokemon = pokemon
     }
 
-    fun hasSameContentAs(other: PokemonAbility): Boolean =
+    fun hasSameContentAs(other: PokemonAbilitySlot): Boolean =
         pokemonId == other.pokemonId && abilityKey == other.abilityKey && slot == other.slot
 
     enum class Slot {

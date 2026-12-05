@@ -1,8 +1,8 @@
 package com.pokebase.api.pokedex.pokemon.infrastructure
 
 import com.pokebase.api.pokedex.ability.domain.PokedexAbilityRepository
-import com.pokebase.api.pokedex.pokemon.domain.PokemonAbility
-import com.pokebase.api.pokedex.pokemon.domain.PokemonAbilityRepository
+import com.pokebase.api.pokedex.pokemon.domain.PokemonAbilitySlot
+import com.pokebase.api.pokedex.pokemon.domain.PokemonAbilitySlotRepository
 import com.pokebase.api.pokedex.pokemon.domain.PokemonRepository
 import jakarta.persistence.EntityManager
 import org.springframework.stereotype.Repository
@@ -11,16 +11,16 @@ import java.util.UUID
 
 @Repository
 @Transactional(readOnly = true)
-class JpaPokemonAbilityRepository(
+class JpaPokemonAbilitySlotRepository(
     private val entityManager: EntityManager,
     private val pokemons: PokemonRepository,
     private val abilities: PokedexAbilityRepository,
-) : PokemonAbilityRepository {
-    override fun findInVersion(pokemonKey: UUID, versionId: UUID): List<PokemonAbility> {
+) : PokemonAbilitySlotRepository {
+    override fun findInVersion(pokemonKey: UUID, versionId: UUID): List<PokemonAbilitySlot> {
         val pokemon = pokemons.findInVersion(pokemonKey, versionId) ?: return emptyList()
         val relations = entityManager.createQuery(
-            "select r from PokemonAbility r where r.pokemonId = :pokemonId",
-            PokemonAbility::class.java,
+            "select r from PokemonAbilitySlot r where r.pokemonId = :pokemonId",
+            PokemonAbilitySlot::class.java,
         )
             .setParameter("pokemonId", pokemon.id)
             .resultList
