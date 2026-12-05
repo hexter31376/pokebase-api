@@ -1,10 +1,10 @@
 package com.pokebase.api.pokedex.ability.domain
 
 import com.pokebase.api.JpaIntegrationTest
-import com.pokebase.api.pokedex.ability.domain.PokedexAbilityTag.CANNOT_BE_COPIED_BY_TRACE
-import com.pokebase.api.pokedex.ability.domain.PokedexAbilityTag.IGNORED_BY_MOLD_BREAKER_FAMILY
-import com.pokebase.api.pokedex.ability.domain.PokedexAbilityTag.NULLIFIES_OR_HALVES_INCOMING_DAMAGE
-import com.pokebase.api.pokedex.ability.domain.PokedexAbilityTag.SETS_OR_USES_WEATHER
+import com.pokebase.api.pokedex.ability.domain.PokemonAbilityTag.CANNOT_BE_COPIED_BY_TRACE
+import com.pokebase.api.pokedex.ability.domain.PokemonAbilityTag.IGNORED_BY_MOLD_BREAKER_FAMILY
+import com.pokebase.api.pokedex.ability.domain.PokemonAbilityTag.NULLIFIES_OR_HALVES_INCOMING_DAMAGE
+import com.pokebase.api.pokedex.ability.domain.PokemonAbilityTag.SETS_OR_USES_WEATHER
 import com.pokebase.api.pokedex.domain.translation.PokedexSpecialNoteKind.ACTIVATION_CONDITION
 import com.pokebase.api.pokedex.domain.translation.PokedexSpecialNoteKind.INTERACTION_WITH_OTHER_EFFECTS
 import com.pokebase.api.pokedex.domain.translation.PokedexTranslatedSpecialNote
@@ -25,22 +25,22 @@ import kotlin.test.assertTrue
 
 @JpaIntegrationTest
 @Transactional
-class PokedexAbilityEffectExplanationTests @Autowired constructor(
+class PokemonAbilityEffectExplanationTests @Autowired constructor(
     private val entityManager: EntityManager,
     private val versions: PokedexVersionRepository,
-    private val abilities: PokedexAbilityRepository,
+    private val abilities: PokemonAbilityRepository,
     pokedexEntryStores: VersionedPokedexEntryStoreFactory,
 ) {
-    private val abilityStore = pokedexEntryStores.create(PokedexEntryKind.ABILITY, PokedexAbility::class.java, "abilityKey")
+    private val abilityStore = pokedexEntryStores.create(PokedexEntryKind.ABILITY, PokemonAbility::class.java, "abilityKey")
     private val abilityKey = UUID.randomUUID()
 
     @Test
     fun `stores ability code tags and ordered effect sentences with special notes per locale`() {
-        val drought = PokedexAbility(
+        val drought = PokemonAbility(
             abilityKey, VERSION_ID, "drought",
             listOf(
-                PokedexAbilityTranslation("en", "Drought"),
-                PokedexAbilityTranslation(
+                PokemonAbilityTranslation("en", "Drought"),
+                PokemonAbilityTranslation(
                     "ko", "가뭄",
                     translatedEffectSentences = listOf("등장 시 5턴 동안 쾌청 상태로 만든다.", "배틀 중 한 번만 발동한다."),
                     translatedSpecialNotes = listOf(
@@ -54,7 +54,7 @@ class PokedexAbilityEffectExplanationTests @Autowired constructor(
         entityManager.persist(drought)
         flushAndClear()
 
-        val loaded = entityManager.find(PokedexAbility::class.java, drought.id)
+        val loaded = entityManager.find(PokemonAbility::class.java, drought.id)
         assertEquals("drought", loaded.abilityCode)
         assertEquals(setOf(SETS_OR_USES_WEATHER), loaded.abilityTags)
         assertEquals(
@@ -71,15 +71,15 @@ class PokedexAbilityEffectExplanationTests @Autowired constructor(
 
     @Test
     fun `replaces effect sentences special notes and tags of a stored ability`() {
-        val levitate = PokedexAbility(
+        val levitate = PokemonAbility(
             abilityKey, VERSION_ID, "levitate",
-            listOf(PokedexAbilityTranslation("en", "Levitate", translatedEffectSentences = listOf("Old sentence."))),
+            listOf(PokemonAbilityTranslation("en", "Levitate", translatedEffectSentences = listOf("Old sentence."))),
             setOf(NULLIFIES_OR_HALVES_INCOMING_DAMAGE),
         )
         entityManager.persist(levitate)
         flushAndClear()
 
-        val loaded = entityManager.find(PokedexAbility::class.java, levitate.id)
+        val loaded = entityManager.find(PokemonAbility::class.java, levitate.id)
         loaded.replaceTranslatedEffectSentences("en", listOf("Gives full immunity to Ground-type moves."))
         loaded.replaceTranslatedSpecialNotes(
             "en",
@@ -89,7 +89,7 @@ class PokedexAbilityEffectExplanationTests @Autowired constructor(
         loaded.removeAbilityTag(NULLIFIES_OR_HALVES_INCOMING_DAMAGE)
         flushAndClear()
 
-        val reloaded = entityManager.find(PokedexAbility::class.java, levitate.id)
+        val reloaded = entityManager.find(PokemonAbility::class.java, levitate.id)
         assertEquals(listOf("Gives full immunity to Ground-type moves."), reloaded.translatedEffectSentencesIn("en"))
         assertEquals(
             listOf(PokedexTranslatedSpecialNote(INTERACTION_WITH_OTHER_EFFECTS, "Gravity grounds this Pokemon.")),
@@ -101,15 +101,15 @@ class PokedexAbilityEffectExplanationTests @Autowired constructor(
 
     @Test
     fun `rejects invalid ability codes and blank effect sentences or special notes`() {
-        assertFailsWith<IllegalArgumentException> { PokedexAbility(abilityKey, VERSION_ID, "Levitate", english("Levitate")) }
-        assertFailsWith<IllegalArgumentException> { PokedexAbility(abilityKey, VERSION_ID, "", english("Levitate")) }
+        assertFailsWith<IllegalArgumentException> { PokemonAbility(abilityKey, VERSION_ID, "Levitate", english("Levitate")) }
+        assertFailsWith<IllegalArgumentException> { PokemonAbility(abilityKey, VERSION_ID, "", english("Levitate")) }
         assertFailsWith<IllegalArgumentException> {
-            PokedexAbility(
+            PokemonAbility(
                 abilityKey, VERSION_ID, "levitate",
-                listOf(PokedexAbilityTranslation("en", "Levitate", translatedEffectSentences = listOf(" "))),
+                listOf(PokemonAbilityTranslation("en", "Levitate", translatedEffectSentences = listOf(" "))),
             )
         }
-        val levitate = PokedexAbility(abilityKey, VERSION_ID, "levitate", english("Levitate"))
+        val levitate = PokemonAbility(abilityKey, VERSION_ID, "levitate", english("Levitate"))
         assertFailsWith<IllegalArgumentException> { levitate.replaceTranslatedEffectSentences("en", listOf("")) }
         assertFailsWith<IllegalArgumentException> {
             levitate.replaceTranslatedSpecialNotes("en", listOf(PokedexTranslatedSpecialNote(ACTIVATION_CONDITION, " ")))
@@ -121,9 +121,9 @@ class PokedexAbilityEffectExplanationTests @Autowired constructor(
     fun `saving a rebuilt ability replaces effect sentences on the stored translation row`() {
         val versionId = requireNotNull(versions.save(pokedexVersion("기준 버전")).id)
         val stored = abilities.save(
-            PokedexAbility(
+            PokemonAbility(
                 abilityKey, versionId, "trace",
-                listOf(PokedexAbilityTranslation("en", "Trace", translatedEffectSentences = listOf("Copies an ability."))),
+                listOf(PokemonAbilityTranslation("en", "Trace", translatedEffectSentences = listOf("Copies an ability."))),
                 setOf(CANNOT_BE_COPIED_BY_TRACE),
             ),
         )
@@ -131,17 +131,17 @@ class PokedexAbilityEffectExplanationTests @Autowired constructor(
         val storedTranslationId = stored.translations.single().id
 
         abilities.save(
-            PokedexAbility(
+            PokemonAbility(
                 abilityKey, versionId, "trace",
                 listOf(
-                    PokedexAbilityTranslation(
+                    PokemonAbilityTranslation(
                         "en", "Trace",
                         translatedEffectSentences = listOf("Copies the ability of an opposing Pokemon on entry."),
                         translatedSpecialNotes = listOf(PokedexTranslatedSpecialNote(ACTIVATION_CONDITION, "Fails on some abilities.")),
                     ),
                 ),
                 setOf(CANNOT_BE_COPIED_BY_TRACE, IGNORED_BY_MOLD_BREAKER_FAMILY),
-                pokedexAbilityId = stored.id,
+                pokemonAbilityId = stored.id,
             ),
         )
         flushAndClear()
@@ -155,24 +155,24 @@ class PokedexAbilityEffectExplanationTests @Autowired constructor(
 
     @Test
     fun `re adding a removed translation in the same transaction keeps the new effect sentences`() {
-        val ability = PokedexAbility(
+        val ability = PokemonAbility(
             abilityKey, VERSION_ID, "drizzle",
             listOf(
-                PokedexAbilityTranslation("en", "Drizzle"),
-                PokedexAbilityTranslation("ko", "잔비", translatedEffectSentences = listOf("이전 문장.")),
+                PokemonAbilityTranslation("en", "Drizzle"),
+                PokemonAbilityTranslation("ko", "잔비", translatedEffectSentences = listOf("이전 문장.")),
             ),
         )
         entityManager.persist(ability)
         flushAndClear()
 
-        val loaded = entityManager.find(PokedexAbility::class.java, ability.id)
+        val loaded = entityManager.find(PokemonAbility::class.java, ability.id)
         loaded.removeTranslation("ko")
-        loaded.addTranslation(PokedexAbilityTranslation("ko", "잔비", translatedEffectSentences = listOf("등장 시 5턴 동안 비 상태로 만든다.")))
+        loaded.addTranslation(PokemonAbilityTranslation("ko", "잔비", translatedEffectSentences = listOf("등장 시 5턴 동안 비 상태로 만든다.")))
         flushAndClear()
 
         assertEquals(
             listOf("등장 시 5턴 동안 비 상태로 만든다."),
-            entityManager.find(PokedexAbility::class.java, ability.id).translatedEffectSentencesIn("ko"),
+            entityManager.find(PokemonAbility::class.java, ability.id).translatedEffectSentencesIn("ko"),
         )
     }
 
@@ -182,11 +182,11 @@ class PokedexAbilityEffectExplanationTests @Autowired constructor(
         val childVersionId = requireNotNull(versions.save(pokedexVersion("자식 버전", parentVersionId)).id)
         val inheritedSpecialNote = PokedexTranslatedSpecialNote(ACTIVATION_CONDITION, "뜨거운바위를 지니면 8턴 동안 이어진다.")
         abilities.save(
-            PokedexAbility(
+            PokemonAbility(
                 abilityKey, parentVersionId, "drought",
                 listOf(
-                    PokedexAbilityTranslation("en", "Drought"),
-                    PokedexAbilityTranslation(
+                    PokemonAbilityTranslation("en", "Drought"),
+                    PokemonAbilityTranslation(
                         "ko", "가뭄",
                         translatedEffectSentences = listOf("등장 시 5턴 동안 쾌청 상태로 만든다."),
                         translatedSpecialNotes = listOf(inheritedSpecialNote),
@@ -210,10 +210,10 @@ class PokedexAbilityEffectExplanationTests @Autowired constructor(
         assertEquals(listOf(inheritedSpecialNote), child.translatedSpecialNotesIn("ko"))
     }
 
-    private fun copyAbilityDefinitionForVersion(ability: PokedexAbility, versionId: Long) =
-        PokedexAbility(ability.abilityKey, versionId, ability.abilityCode, ability.translations, ability.abilityTags)
+    private fun copyAbilityDefinitionForVersion(ability: PokemonAbility, versionId: Long) =
+        PokemonAbility(ability.abilityKey, versionId, ability.abilityCode, ability.translations, ability.abilityTags)
 
-    private fun english(translatedName: String) = listOf(PokedexAbilityTranslation("en", translatedName))
+    private fun english(translatedName: String) = listOf(PokemonAbilityTranslation("en", translatedName))
 
     private fun flushAndClear() {
         entityManager.flush()

@@ -1,9 +1,9 @@
 package com.pokebase.api.pokedex.version.infrastructure
 
 import com.pokebase.api.JpaIntegrationTest
-import com.pokebase.api.pokedex.ability.domain.PokedexAbility
-import com.pokebase.api.pokedex.ability.domain.PokedexAbilityRepository
-import com.pokebase.api.pokedex.ability.domain.PokedexAbilityTranslation
+import com.pokebase.api.pokedex.ability.domain.PokemonAbility
+import com.pokebase.api.pokedex.ability.domain.PokemonAbilityRepository
+import com.pokebase.api.pokedex.ability.domain.PokemonAbilityTranslation
 import com.pokebase.api.pokedex.reference.domain.PokedexType
 import com.pokebase.api.pokedex.reference.domain.PokedexTypeRepository
 import com.pokebase.api.pokedex.reference.domain.PokedexTypeTranslation
@@ -24,7 +24,7 @@ import kotlin.test.assertNotNull
 class VersionedEntryIdentityTests @Autowired constructor(
     private val versions: PokedexVersionRepository,
     private val types: PokedexTypeRepository,
-    private val abilities: PokedexAbilityRepository,
+    private val abilities: PokemonAbilityRepository,
     private val entityManager: EntityManager,
 ) {
     private val key = UUID.randomUUID()
@@ -79,12 +79,12 @@ class VersionedEntryIdentityTests @Autowired constructor(
     @Test
     fun `defines a child version from stored translations without changing the parent`() {
         val parent = abilities.save(
-            PokedexAbility(key, parentId, "blaze", listOf(PokedexAbilityTranslation("en", "Blaze", "Powers up Fire moves."))),
+            PokemonAbility(key, parentId, "blaze", listOf(PokemonAbilityTranslation("en", "Blaze", "Powers up Fire moves."))),
         )
         flushAndClear()
         val stored = assertNotNull(abilities.findById(requireNotNull(parent.id)))
 
-        val child = abilities.save(PokedexAbility(key, childId, "blaze", stored.translations))
+        val child = abilities.save(PokemonAbility(key, childId, "blaze", stored.translations))
         child.renameTranslation("en", "Child Blaze")
         child.changeTranslationDescription("en", "Changed")
         flushAndClear()

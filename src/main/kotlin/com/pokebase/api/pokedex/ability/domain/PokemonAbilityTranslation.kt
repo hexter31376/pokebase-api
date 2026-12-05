@@ -21,16 +21,16 @@ import jakarta.persistence.UniqueConstraint
 
 @Entity
 @Table(
-    name = "ability_translation",
+    name = "pokemon_ability_translation",
     uniqueConstraints = [UniqueConstraint(columnNames = ["ability_id", "locale"])],
 )
-class PokedexAbilityTranslation(
+class PokemonAbilityTranslation(
     localeCode: String,
     translatedName: String,
     translatedDescription: String = "",
     translatedEffectSentences: List<String> = emptyList(),
     translatedSpecialNotes: List<PokedexTranslatedSpecialNote> = emptyList(),
-) : BaseEntity(), PokedexTranslation<PokedexAbilityTranslation>, TranslationDescription, TranslationEffectExplanation {
+) : BaseEntity(), PokedexTranslation<PokemonAbilityTranslation>, TranslationDescription, TranslationEffectExplanation {
     @field:Id
     @field:GeneratedValue(strategy = GenerationType.IDENTITY)
     var id: Long? = null
@@ -52,7 +52,7 @@ class PokedexAbilityTranslation(
     // 출력할 때 1, 2, 3 번호를 붙이는 효과 문장. 순서를 sentence_order로 보존한다.
     @field:ElementCollection(fetch = FetchType.EAGER)
     @field:CollectionTable(
-        name = "ability_translation_effect_sentence",
+        name = "pokemon_ability_translation_effect_sentence",
         joinColumns = [JoinColumn(name = "ability_translation_id")],
     )
     @field:OrderColumn(name = "sentence_order")
@@ -62,7 +62,7 @@ class PokedexAbilityTranslation(
     // 이 특성에만 해당하는 무효·조건·상호작용 문장. 태그에서 공통으로 붙는 특이사항은 저장하지 않는다.
     @field:ElementCollection(fetch = FetchType.EAGER)
     @field:CollectionTable(
-        name = "ability_translation_special_note",
+        name = "pokemon_ability_translation_special_note",
         joinColumns = [JoinColumn(name = "ability_translation_id")],
     )
     @field:OrderColumn(name = "note_order")
@@ -73,8 +73,8 @@ class PokedexAbilityTranslation(
 
     override val translatedSpecialNotes: List<PokedexTranslatedSpecialNote> get() = translatedSpecialNoteEntries.toList()
 
-    override fun copyAsNewTranslation(): PokedexAbilityTranslation =
-        PokedexAbilityTranslation(
+    override fun copyAsNewTranslation(): PokemonAbilityTranslation =
+        PokemonAbilityTranslation(
             localeCode,
             translatedName,
             translatedDescription,
