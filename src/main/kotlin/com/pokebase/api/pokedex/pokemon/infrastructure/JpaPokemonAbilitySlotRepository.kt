@@ -27,6 +27,6 @@ class JpaPokemonAbilitySlotRepository(
         val existingKeys = abilities.findExistingKeys(relations.map { it.abilityKey }.toSet(), versionId)
         return relations
             .filter { it.abilityKey in existingKeys }
-            .sortedBy { it.slot }
+            .sortedBy { it.slotKind }
     }
 }
