@@ -3,7 +3,7 @@ package com.pokebase.api.pokedex.pokemon.infrastructure
 import com.pokebase.api.pokedex.ability.domain.PokedexAbilityRepository
 import com.pokebase.api.pokedex.move.domain.PokedexMoveRepository
 import com.pokebase.api.pokedex.pokemon.domain.Pokemon
-import com.pokebase.api.pokedex.pokemon.domain.PokemonAbility
+import com.pokebase.api.pokedex.pokemon.domain.PokemonAbilitySlot
 import com.pokebase.api.pokedex.pokemon.domain.PokemonDefinition
 import com.pokebase.api.pokedex.pokemon.domain.PokemonMove
 import com.pokebase.api.pokedex.pokemon.domain.PokemonRelation
@@ -36,7 +36,7 @@ class JpaPokemonRepository(
 
         val saved = store.save(pokemon, pokemon.pokemonKey, pokemon.versionId)
         replaceAll(definition.types, PokemonType::hasSameContentAs, saved)
-        replaceAll(definition.abilities, PokemonAbility::hasSameContentAs, saved)
+        replaceAll(definition.abilitySlots, PokemonAbilitySlot::hasSameContentAs, saved)
         replaceAll(definition.moves, PokemonMove::hasSameContentAs, saved)
         return saved
     }
@@ -60,7 +60,7 @@ class JpaPokemonRepository(
         val versionId = definition.pokemon.versionId
         val typeKeys = definition.types.map { it.typeKey }.toSet()
         requireNoneMissing("타입", typeKeys, types.findExistingKeys(typeKeys, versionId))
-        val abilityKeys = definition.abilities.map { it.abilityKey }.toSet()
+        val abilityKeys = definition.abilitySlots.map { it.abilityKey }.toSet()
         requireNoneMissing("특성", abilityKeys, abilities.findExistingKeys(abilityKeys, versionId))
         val moveKeys = definition.moves.map { it.moveKey }.toSet()
         requireNoneMissing("기술", moveKeys, moves.findExistingKeys(moveKeys, versionId))
