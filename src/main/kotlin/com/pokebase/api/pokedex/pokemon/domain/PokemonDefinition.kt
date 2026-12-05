@@ -23,7 +23,7 @@ class PokemonDefinition(
         require(types.any { it.slot == 1 }) { "첫 번째 타입은 필수입니다." }
         require(types.distinctBy { it.slot }.size == types.size) { "같은 슬롯의 타입은 중복될 수 없습니다." }
         require(types.distinctBy { it.typeKey }.size == types.size) { "같은 타입은 중복될 수 없습니다." }
-        require(abilitySlots.distinctBy { it.slot }.size == abilitySlots.size) { "같은 슬롯의 특성은 중복될 수 없습니다." }
+        require(abilitySlots.distinctBy { it.slotKind }.size == abilitySlots.size) { "같은 슬롯의 특성은 중복될 수 없습니다." }
         require(moves.indices.none { i -> moves.drop(i + 1).any(moves[i]::hasSameContentAs) }) {
             "같은 습득 정보는 중복될 수 없습니다."
         }
