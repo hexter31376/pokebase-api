@@ -79,12 +79,12 @@ class VersionedEntryIdentityTests @Autowired constructor(
     @Test
     fun `defines a child version from stored translations without changing the parent`() {
         val parent = abilities.save(
-            PokedexAbility(key, parentId, listOf(PokedexAbilityTranslation("en", "Blaze", "Powers up Fire moves."))),
+            PokedexAbility(key, parentId, "blaze", listOf(PokedexAbilityTranslation("en", "Blaze", "Powers up Fire moves."))),
         )
         flushAndClear()
         val stored = assertNotNull(abilities.findById(requireNotNull(parent.id)))
 
-        val child = abilities.save(PokedexAbility(key, childId, stored.translations))
+        val child = abilities.save(PokedexAbility(key, childId, "blaze", stored.translations))
         child.renameTranslation("en", "Child Blaze")
         child.changeTranslationDescription("en", "Changed")
         flushAndClear()

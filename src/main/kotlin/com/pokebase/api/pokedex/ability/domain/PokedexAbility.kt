@@ -1,12 +1,19 @@
 package com.pokebase.api.pokedex.ability.domain
 
 import com.pokebase.api.common.domain.BaseEntity
+import com.pokebase.api.pokedex.domain.PokedexEntryCodeRules
 import com.pokebase.api.pokedex.domain.translation.DescribedPokedexEntry
+import com.pokebase.api.pokedex.domain.translation.EffectExplainedPokedexEntry
 import com.pokebase.api.pokedex.domain.translation.TranslatedPokedexEntry
 import com.pokebase.api.pokedex.domain.translation.PokedexTranslationRules
 import jakarta.persistence.CascadeType
+import jakarta.persistence.CollectionTable
 import jakarta.persistence.Column
+import jakarta.persistence.ElementCollection
 import jakarta.persistence.Entity
+import jakarta.persistence.EnumType
+import jakarta.persistence.Enumerated
+import jakarta.persistence.FetchType
 import jakarta.persistence.GeneratedValue
 import jakarta.persistence.GenerationType
 import jakarta.persistence.Id
@@ -20,14 +27,22 @@ import java.util.UUID
 @Entity
 @Table(
     name = "ability",
-    uniqueConstraints = [UniqueConstraint(columnNames = ["ability_key", "version_id"])],
+    uniqueConstraints = [
+        UniqueConstraint(columnNames = ["ability_key", "version_id"]),
+        UniqueConstraint(columnNames = ["ability_code", "version_id"]),
+    ],
 )
 class PokedexAbility(
     abilityKey: UUID,
     versionId: Long,
+    abilityCode: String,
     translations: List<PokedexAbilityTranslation>,
+    abilityTags: Set<PokedexAbilityTag> = emptySet(),
     pokedexAbilityId: Long? = null,
-) : BaseEntity(), TranslatedPokedexEntry<PokedexAbilityTranslation>, DescribedPokedexEntry<PokedexAbilityTranslation> {
+) : BaseEntity(),
+    TranslatedPokedexEntry<PokedexAbilityTranslation>,
+    DescribedPokedexEntry<PokedexAbilityTranslation>,
+    EffectExplainedPokedexEntry<PokedexAbilityTranslation> {
     // 버전 간 동일한 특성을 연결하는 내부 식별자
     @field:Column(name = "ability_key", nullable = false, updatable = false)
     var abilityKey: UUID = abilityKey
@@ -38,11 +53,22 @@ class PokedexAbility(
     var versionId: Long = versionId
         protected set
 
+    // 외부 데이터와 맞추는 특성 코드. 영문 소문자와 숫자로 적는다 (예: `levitate`).
+    @field:Column(
+        name = "ability_code",
+        nullable = false,
+        updatable = false,
+        length = PokedexEntryCodeRules.MAX_POKEDEX_ENTRY_CODE_LENGTH,
+    )
+    var abilityCode: String = abilityCode
+        protected set
+
     init {
+        PokedexEntryCodeRules.requireLowercaseAlphanumericPokedexEntryCode(abilityCode, "특성")
         PokedexTranslationRules.validateTranslations(translations)
     }
 
-    // 이름과 효과 설명은 해당 버전에 귀속된다.
+    // 이름, 소개 설명, 효과 문장, 특이사항은 언어별·버전별 번역에 속한다.
     @field:OneToMany(cascade = [CascadeType.ALL], orphanRemoval = true)
     @field:JoinColumn(name = "ability_id", nullable = false)
     private var translationEntries: MutableList<PokedexAbilityTranslation> = translations.mapTo(mutableListOf()) { it.copyAsNewTranslation() }
@@ -51,13 +77,32 @@ class PokedexAbility(
     @field:Transient
     private var removedTranslations: List<PokedexAbilityTranslation>? = null
 
+    // 구분·판정 태그. 언어와 무관하며 버전마다 다를 수 있다.
+    @field:ElementCollection(fetch = FetchType.EAGER)
+    @field:CollectionTable(name = "ability_tag", joinColumns = [JoinColumn(name = "ability_id")])
+    @field:Enumerated(EnumType.STRING)
+    @field:Column(name = "ability_tag", nullable = false, length = 60)
+    private var abilityTagEntries: MutableSet<PokedexAbilityTag> = abilityTags.toMutableSet()
+
     override val translations: List<PokedexAbilityTranslation> get() = translationEntries.toList()
+
+    val abilityTags: Set<PokedexAbilityTag> get() = abilityTagEntries.toSet()
 
     override fun addTranslation(translation: PokedexAbilityTranslation) =
         PokedexTranslationRules.addTranslation(translationEntries, removedTranslations.orEmpty(), translation)
 
     override fun removeTranslation(localeCode: String) {
         removedTranslations = removedTranslations.orEmpty() + PokedexTranslationRules.removeTranslation(translationEntries, localeCode)
+    }
+
+    fun hasAbilityTag(abilityTag: PokedexAbilityTag): Boolean = abilityTag in abilityTagEntries
+
+    fun addAbilityTag(abilityTag: PokedexAbilityTag) {
+        abilityTagEntries.add(abilityTag)
+    }
+
+    fun removeAbilityTag(abilityTag: PokedexAbilityTag) {
+        abilityTagEntries.remove(abilityTag)
     }
 
     @field:Id
